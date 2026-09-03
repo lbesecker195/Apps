@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GIT_REBASE_SURVIVOR // 20-Stage Conflict Hell</title>
+  <meta name="description" content="Test your Git skills in Git Rebase Survivor, a high-stress browser terminal game. Resolve 20 brutal merge conflicts before your CI/CD runner bill explodes.">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes pulse-amber {
+      0%, 100% { background-color: rgba(245, 158, 11, 0.15); }
+      50% { background-color: rgba(245, 158, 11, 0.4); }
+    }
+    .ci-building { animation: pulse-amber 0.8s ease-in-out infinite; }
+    .crt-grid {
+      background-size: 32px 32px;
+      background-image: 
+        linear-gradient(to right, rgba(15, 23, 42, 0.7) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(15, 23, 42, 0.7) 1px, transparent 1px);
+    }
+    .conflict-head { background-color: rgba(239, 68, 68, 0.2); border-left: 3px solid #ef4444; }
+    .conflict-mid { background-color: rgba(100, 116, 139, 0.2); border-left: 3px solid #64748b; }
+    .conflict-incoming { background-color: rgba(16, 185, 129, 0.2); border-left: 3px solid #10b981; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-200 font-mono h-screen flex flex-col justify-between select-none overflow-hidden crt-grid">
+
+  <header class="bg-slate-900/90 border-b border-amber-500/30 px-6 py-2.5 flex items-center justify-between shrink-0 shadow-xl">
+    <div class="flex items-center gap-4">
+      <div class="flex items-center gap-2">
+        <span class="w-3 h-3 rounded-full bg-amber-500 animate-ping"></span>
+        <h1 class="font-bold text-base tracking-wider text-amber-400">GIT_REBASE_SURVIVOR // 20-Stage Merge Conflict Hell</h1>
+      </div>
+      <span id="status-badge" class="bg-amber-950/80 border border-amber-500/50 text-amber-400 text-[11px] px-2.5 py-0.5 rounded font-bold uppercase tracking-widest">
+        REBASE_DETACHED_HEAD
+      </span>
+    </div>
+
+    <div class="flex items-center gap-8 text-xs">
+      <div class="flex flex-col items-center">
+        <span class="text-slate-500 text-[10px] uppercase">CI/CD Runner Bill</span>
+        <span id="runner-cost" class="text-base font-bold text-red-400">$0.00</span>
+      </div>
+      <div class="flex flex-col items-center">
+        <span class="text-slate-500 text-[10px] uppercase">Rebase Elapsed Time</span>
+        <span id="timer" class="text-base font-bold text-amber-400">00:00.0</span>
+      </div>
+      <div class="flex flex-col items-center">
+        <span class="text-slate-500 text-[10px] uppercase">Unresolved Conflicts</span>
+        <span id="conflict-count" class="text-base font-bold text-cyan-400">20</span>
+      </div>
+      <div class="flex flex-col items-center">
+        <span class="text-slate-500 text-[10px] uppercase">Commit Streak</span>
+        <span id="streak-counter" class="text-base font-bold text-emerald-400">0x</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 flex flex-col justify-between p-5 max-w-7xl mx-auto w-full overflow-hidden gap-4">
+    
+    <div class="bg-slate-900/90 border border-slate-800 rounded-lg p-3.5 shadow-lg flex items-center justify-between gap-4">
+      <div class="flex-1">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[10px] text-amber-400 font-bold uppercase tracking-widest flex items-center gap-1.5">
+            <span>🔀 REBASE DIRECTIVE</span>
+          </span>
+          <span id="stage-indicator" class="text-xs text-slate-400 font-bold bg-slate-950 px-2.5 py-1 rounded border border-slate-800">
+            Conflict 0 / 20
+          </span>
+        </div>
+        <div id="directive-text" class="text-slate-100 font-semibold text-xs leading-relaxed">
+          Press <kbd class="bg-slate-800 text-amber-300 border border-slate-600 px-1.5 py-0.5 rounded text-[11px]">SPACE</kbd> to begin 20-stage interactive rebase and unblock pipeline...
+        </div>
+      </div>
+      
+      <div class="w-48 bg-slate-950 h-2 rounded-full overflow-hidden border border-slate-800 shrink-0">
+        <div id="progress-bar" class="bg-amber-500 h-full w-0 transition-all duration-300"></div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-[1fr_310px] gap-4 flex-1 overflow-hidden">
+      
+      <div class="flex flex-col justify-between bg-slate-900/80 border border-slate-800 rounded-lg p-3 overflow-hidden gap-3">
+        
+        <div class="flex-1 bg-slate-950 rounded-lg border border-slate-800/80 p-3 flex flex-col justify-between overflow-hidden">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-1.5 mb-2 text-[10px] text-slate-500">
+            <span id="current-filename" class="text-amber-300 font-bold">src/server.js (CONFLICT)</span>
+            <span class="text-slate-600">3-Way Merge State</span>
+          </div>
+
+          <div id="diff-terminal" class="flex-1 font-mono text-[11px] leading-relaxed overflow-y-auto space-y-0.5 text-slate-300 pr-1 select-text">
+            <div class="text-slate-600 italic">-- Pipeline paused. Awaiting 20-stage rebase initialization --</div>
+          </div>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-700/80 rounded-lg p-2.5 space-y-1.5">
+          <div class="flex justify-between items-center text-[10px] text-slate-400 font-mono">
+            <span>GIT COMMAND CLI:</span>
+            <span id="cli-hint" class="text-cyan-400">Type command or use shortcuts</span>
+          </div>
+          <div class="flex items-center gap-2 font-mono text-xs bg-slate-900 px-3 py-1.5 rounded border border-slate-800 focus-within:border-amber-500">
+            <span class="text-emerald-400 font-bold">$</span>
+            <span class="text-slate-500 font-bold">git</span>
+            <input type="text" id="cli-input" disabled spellcheck="false" autocomplete="off" class="bg-transparent text-slate-100 outline-none flex-1 font-mono placeholder:text-slate-600" placeholder="checkout --ours | checkout --theirs | rebase --continue">
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-3 flex flex-col justify-between overflow-hidden">
+        <div>
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2 mb-2">
+            <span class="text-xs font-bold text-amber-400">🏆 20-STAGE REBASE MASTERS</span>
+            <span class="text-[10px] text-slate-500">SQLite API</span>
+          </div>
+
+          <div class="grid grid-cols-4 gap-1 bg-slate-950 p-1 rounded text-[10px] mb-2 text-center font-mono">
+            <button onclick="setTimeframe('daily')" id="tf-daily" class="py-1 rounded text-slate-400 hover:text-white transition">Day</button>
+            <button onclick="setTimeframe('weekly')" id="tf-weekly" class="py-1 rounded text-slate-400 hover:text-white transition">Week</button>
+            <button onclick="setTimeframe('monthly')" id="tf-monthly" class="py-1 rounded text-slate-400 hover:text-white transition">Month</button>
+            <button onclick="setTimeframe('alltime')" id="tf-alltime" class="py-1 rounded bg-amber-500 text-slate-950 font-bold transition">All</button>
+          </div>
+
+          <div id="leaderboard-list" class="space-y-1.5 text-xs overflow-y-auto max-h-[300px]">
+            <div class="text-slate-600 text-center py-4 text-[11px]">Loading top committers...</div>
+          </div>
+        </div>
+        <div class="text-[10px] text-slate-500 text-center border-t border-slate-800/80 pt-2">
+          Sorted by total speed (ms)
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="bg-slate-900/90 border-t border-slate-800 px-6 py-2 text-[11px] text-slate-400 flex justify-between items-center shrink-0">
+    <div class="flex gap-4">
+      <button onclick="quickExecute('checkout --ours')" class="hover:text-amber-300 transition"><kbd class="text-amber-400 font-bold">1</kbd> Keep Ours</button>
+      <button onclick="quickExecute('checkout --theirs')" class="hover:text-amber-300 transition"><kbd class="text-amber-400 font-bold">2</kbd> Keep Theirs</button>
+      <button onclick="quickExecute('add .')" class="hover:text-amber-300 transition"><kbd class="text-amber-400 font-bold">3</kbd> Stage (`git add .`)</button>
+      <button onclick="quickExecute('rebase --continue')" class="hover:text-amber-300 transition"><kbd class="text-amber-400 font-bold">4</kbd> Continue (`--continue`)</button>
+    </div>
+    <div class="text-slate-500">⚠️ NO UNLEASED FORCE PUSHING (<span class="text-red-400">-$5,000 PENALTY</span>)</div>
+  </footer>
+
+  <div id="gameover-modal" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border-2 border-amber-500 rounded-xl max-w-md w-full p-6 shadow-2xl text-center space-y-4">
+      <div class="text-3xl">🌿</div>
+      <div>
+        <h2 class="text-2xl font-bold text-slate-100">20 STAGES CLEARED!</h2>
+        <p class="text-xs text-slate-400 mt-0.5">Feature branch successfully rebased onto main.</p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 text-left text-xs bg-slate-950 p-3 rounded-lg border border-slate-800 font-mono">
+        <div>
+          <span class="text-slate-500 block">Total Resolution Time</span>
+          <span id="final-time" class="text-base font-bold text-amber-400">00:00.0</span>
+        </div>
+        <div>
+          <span class="text-slate-500 block">CI/CD Runner Bill</span>
+          <span id="final-cost" class="text-base font-bold text-red-400">$0.00</span>
+        </div>
+        <div>
+          <span class="text-slate-500 block">Force Push Violations</span>
+          <span id="final-violations" class="text-base font-bold text-cyan-400">0</span>
+        </div>
+        <div>
+          <span class="text-slate-500 block">Git Mastery Rank</span>
+          <span id="final-rank" class="text-base font-bold text-emerald-400">Rebase Architect</span>
+        </div>
+      </div>
+
+      <div class="space-y-2 text-left">
+        <label class="block text-[11px] text-slate-400 font-bold">Submit Developer Handle:</label>
+        <div class="flex gap-2">
+          <input type="text" id="player-name-input" maxlength="15" placeholder="e.g. linus_torvalds" class="bg-slate-950 border border-slate-700 rounded px-3 py-1.5 text-xs text-slate-100 flex-1 outline-none focus:border-amber-500">
+          <button id="btn-submit-score" onclick="submitScore()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-3 py-1.5 rounded text-xs transition">
+            Submit
+          </button>
+        </div>
+      </div>
+
+      <button onclick="resetGame()" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2 rounded text-xs transition">
+        Next Shift (Press Space)
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const GAME_ID = 'git-rebase-survivor';
+    let currentTimeframe = 'alltime';
+
+    let gameActive = false;
+    let startTime = null;
+    let timerInterval = null;
+    let elapsedTime = 0;
+    let runnerCost = 0;
+    let streak = 0;
+    let violations = 0;
+    let isStaged = false;
+
+    // 20 Progressive Merge Conflict Scenarios
+    const scenarios = [
+      {
+        filename: 'src/server.js',
+        directive: '1/20: Conflict in server port binding! Accept OURS (Port 3000) using `checkout --ours` or key [1].',
+        headText: 'const PORT = process.env.PORT || 3000;',
+        incomingText: 'const PORT = process.env.PORT || 8080;',
+        expectedAction: 'ours'
+      },
+      {
+        filename: 'package.json',
+        directive: '2/20: Dependency version collision! Accept THEIRS (`checkout --theirs` or [2]) for updated react package version.',
+        headText: '"react": "^18.2.0"',
+        incomingText: '"react": "^19.0.0"',
+        expectedAction: 'theirs'
+      },
+      {
+        filename: 'config/database.yml',
+        directive: '3/20: Production DB password conflict! Choose OURS (`checkout --ours` or [1]) to keep secure ENV injection.',
+        headText: 'password: <%= ENV["DB_PASS"] %>',
+        incomingText: 'password: "root_hardcoded_pass"',
+        expectedAction: 'ours'
+      },
+      {
+        filename: 'src/auth/jwt.py',
+        directive: '4/20: Incoming security patch! Accept THEIRS (`checkout --theirs` or [2]) for RSA256 algorithm enforcement.',
+        headText: 'ALGORITHM = "HS256"',
+        incomingText: 'ALGORITHM = "RS256"',
+        expectedAction: 'theirs'
+      },
+      {
+        filename: 'Dockerfile',
+        directive: '5/20: Alpine base image conflict! Choose OURS (`checkout --ours` or [1]) to maintain node:20-alpine.',
+        headText: 'FROM node:20-alpine',
+        incomingText: 'FROM node:16-slim',
+        expectedAction: 'ours'
+      },
+      {
+        filename: '.github/workflows/ci.yml',
+        directive: '6/20: Runner parallel job count! Accept THEIRS (`checkout --theirs` or [2]) for 16-core runner matrix.',
+        headText: 'max-parallel: 2',
+        incomingText: 'max-parallel: 16',
+        expectedAction: 'theirs'
+      },
+      {
+        filename: 'src/api/routes.js',
+        directive: '7/20: API v2 endpoint conflict! Choose OURS (`checkout --ours` or [1]) for non-breaking deprecation headers.',
+        headText: 'router.use("/v2", v2Controller);',
+        incomingText: 'router.use("/v3-beta", v3Controller);',
+        expectedAction: 'ours'
+      },
+      {
+        filename: 'kubernetes/deployment.yaml',
+        directive: '8/20: Replica set scale conflict! Accept THEIRS (`checkout --theirs` or [2]) for high-availability auto-scaler specs.',
+        headText: 'replicas: 2',
+        incomingText: 'replicas: 12',
+        expectedAction: 'theirs'
+      },
+      {
+        filename: 'terraform/main.tf',
+        directive: '9/20: AWS instance size override! Accept OURS (`checkout --ours` or [1]) to prevent accidental scale-up costs.',
+        headText: 'instance_type = "t3.medium"',
+        incomingText: 'instance_type = "c5.18xlarge"',
+        expectedAction: 'ours'
+      },
+      {
+        filename: 'src/components/Header.tsx',
+        directive: '10/20: UI Flex layout bug! Accept THEIRS (`checkout --theirs` or [2]) for mobile responsive header layout.',
+        headText: '<header class="flex flex-row">',
+        incomingText: '<header class="flex flex-col md:flex-row">',
+        expectedAction: 'theirs'
+      },
+      {
+        filename: 'nginx.conf',
+        directive: '11/20: Rate limiting directive! Accept OURS (`checkout --ours` or [1]) to keep strict 100r/s API limit.',
+        headText: 'limit_req_zone $binary_remote_addr zone=api:10m rate=100r/s;',
+        incomingText: 'limit_req_zone $binary_remote_addr zone=api:10m rate=10000r/s;',
+        expectedAction: 'ours'
+      },
+      {
+        filename: 'prisma/schema.prisma',
+        directive: '12/20: Cascading delete rule update! Accept THEIRS (`checkout --theirs` or [2]) to enable cascade delete on foreign keys.',
+        headText: 'author User @relation(fields: [authorId], references: [id])',
+        incomingText: 'author User @relation(fields: [authorId], references: [id], onDelete: Cascade)',
+        expectedAction: 'theirs'
+      },
+      {
+        filename: 'src/utils/logger.ts',
+        directive: '13/20: Log verbosity mismatch! Accept OURS (`checkout --ours` or [1]) to keep production info log level.',
+        headText: 'const logLevel = process.env.LOG_LEVEL || "info";',
+        incomingText: 'const logLevel = "debug"; // leak trace output',
+        expectedAction: 'ours'
+      },
+      {
+        filename: 'redis.conf',
+        directive: '14/20: Memory eviction strategy! Accept THEIRS (`checkout --theirs` or [2]) for volatile-lru memory policy.',
+        headText: 'maxmemory-policy noeviction',
+        incomingText: 'maxmemory-policy volatile-lru',
+        expectedAction: 'theirs'
+      },
+      {
+        filename: '.gitignore',
+        directive: '15/20: Secret env file exclusion! Accept OURS (`checkout --ours` or [1]) to ensure `.env.local` is never committed.',
+        headText: '.env*\n*.local',
+        incomingText: '# .env files allowed for testing',
+        expectedAction: 'ours'
+      },
+      {
+        filename: 'src/middleware/rateLimit.ts',
+        directive: '16/20: Redis cluster cache key prefix! Accept THEIRS (`checkout --theirs` or [2]) for namespaced isolation.',
+        headText: 'const KEY_PREFIX = "global_rate:";',
+        incomingText: 'const KEY_PREFIX = "v2_prod_rate:";',
+        expectedAction: 'theirs'
+      },
+      {
+        filename: 'helm/values.yaml',
+        directive: '17/20: Ingress class provider! Accept OURS (`checkout --ours` or [1]) to maintain nginx ingress routing.',
+        headText: 'ingressClass: nginx',
+        incomingText: 'ingressClass: alb-deprecated',
+        expectedAction: 'ours'
+      },
+      {
+        filename: 'src/services/stripe.ts',
+        directive: '18/20: Stripe SDK API version bump! Accept THEIRS (`checkout --theirs` or [2]) for 2026-08-28 payload format.',
+        headText: 'apiVersion: "2023-10-16"',
+        incomingText: 'apiVersion: "2026-08-28"',
+        expectedAction: 'theirs'
+      },
+      {
+        filename: 'DANGER_PUSH_STAGE',
+        directive: '19/20: Force Push Emergency! Type `push origin main --force-with-lease`. (DO NOT use `-f` / `--force` without lease!)',
+        isForcePushStage: true,
+        expectedCmd: 'push origin main --force-with-lease'
+      },
+      {
+        filename: 'src/index.ts',
+        directive: '20/20: Final Merge Commit! Type `rebase --continue` to finalize clean linear history.',
+        isFinalStage: true
+      }
+    ];
+
+    let currentStage = 0;
+    let resolvedState = null; // 'ours' or 'theirs'
+
+    window.onload = () => {
+      setupInputs();
+      fetchLeaderboard();
+    };
+
+    function setupInputs() {
+      const input = document.getElementById('cli-input');
+
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          executeGitCommand(input.value.trim());
+          input.value = '';
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (!gameActive) {
+          if (e.code === 'Space') {
+            e.preventDefault();
+            startGame();
+          }
+          return;
+        }
+
+        // Quick action key bindings
+        if (document.activeElement !== input) {
+          if (e.key === '1') quickExecute('checkout --ours');
+          if (e.key === '2') quickExecute('checkout --theirs');
+          if (e.key === '3') quickExecute('add .');
+          if (e.key === '4') quickExecute('rebase --continue');
+        }
+      });
+    }
+
+    function renderStage() {
+      const scenario = scenarios[currentStage];
+      document.getElementById('directive-text').innerText = scenario.directive;
+      document.getElementById('current-filename').innerText = `${scenario.filename} (${scenario.isForcePushStage ? 'FORCE_PUSH_CHECK' : 'CONFLICT'})`;
+      document.getElementById('stage-indicator').innerText = `Conflict ${currentStage + 1} / ${scenarios.length}`;
+      document.getElementById('progress-bar').style.width = `${(currentStage / scenarios.length) * 100}%`;
+      document.getElementById('conflict-count').innerText = scenarios.length - currentStage;
+
+      resolvedState = null;
+      isStaged = false;
+
+      renderDiff();
+    }
+
+    function renderDiff() {
+      const terminal = document.getElementById('diff-terminal');
+      const scenario = scenarios[currentStage];
+
+      if (scenario.isForcePushStage) {
+        terminal.innerHTML = `
+          <div class="text-amber-400 font-bold py-2">⚠️ REBASE COMPLETE LOCALLY. AWAITING REMOTE PUSH...</div>
+          <div class="text-slate-400">Local HEAD: <span class="text-emerald-400">c8a9f02 (HEAD -> main) Clean commit history</span></div>
+          <div class="text-slate-400">Remote origin/main: <span class="text-red-400">b12d981 Divergent branch state</span></div>
+          <div class="text-xs text-slate-500 mt-4">Command required: <code class="text-amber-300">git push origin main --force-with-lease</code></div>
+        `;
+        return;
+      }
+
+      if (scenario.isFinalStage) {
+        terminal.innerHTML = `
+          <div class="text-emerald-400 font-bold py-2">✅ ALL 20 MERGE CONFLICTS RESOLVED!</div>
+          <div class="text-slate-300">Applying autocommit sequence:</div>
+          <div class="text-slate-500 font-mono text-[10px]">
+            - Applying: Fix server port binding<br>
+            - Applying: Bump dependencies & schemas<br>
+            - Applying: Enforce RSA256 JWT & Infrastructure configs
+          </div>
+          <div class="text-xs text-amber-300 mt-4">Command required: <code class="text-emerald-400">git rebase --continue</code></div>
+        `;
+        return;
+      }
+
+      let diffHtml = `
+        <div class="text-slate-500">// File: ${scenario.filename}</div>
+        <div class="text-slate-400">import { logger } from './utils/logger';</div>
+        <div class="my-1">
+      `;
+
+      if (resolvedState === 'ours') {
+        diffHtml += `<div class="conflict-head p-1.5 rounded"><span class="text-red-400 font-bold">[OURS]</span> ${escapeHtml(scenario.headText)}</div>`;
+      } else if (resolvedState === 'theirs') {
+        diffHtml += `<div class="conflict-incoming p-1.5 rounded"><span class="text-emerald-400 font-bold">[THEIRS]</span> ${escapeHtml(scenario.incomingText)}</div>`;
+      } else {
+        diffHtml += `
+          <div class="conflict-head p-1 font-mono text-red-400 font-bold">&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD (Current Change)</div>
+          <div class="px-2 py-0.5 bg-red-950/30 text-red-200">${escapeHtml(scenario.headText)}</div>
+          <div class="conflict-mid p-0.5 font-mono text-slate-500 text-center">=======</div>
+          <div class="px-2 py-0.5 bg-emerald-950/30 text-emerald-200">${escapeHtml(scenario.incomingText)}</div>
+          <div class="conflict-incoming p-1 font-mono text-emerald-400 font-bold">&gt;&gt;&gt;&gt;&gt;&gt;&gt; feature/branch (Incoming Change)</div>
+        `;
+      }
+
+      diffHtml += `
+        </div>
+        <div class="text-slate-400">export default app;</div>
+        ${isStaged ? '<div class="text-emerald-400 text-[10px] mt-2 font-bold">✔ Changes staged for commit (git add .)</div>' : ''}
+      `;
+
+      terminal.innerHTML = diffHtml;
+    }
+
+    function quickExecute(cmd) {
+      if (!gameActive) return;
+      executeGitCommand(cmd);
+    }
+
+    function executeGitCommand(rawCmd) {
+      if (!gameActive) return;
+
+      const cmd = rawCmd.replace(/^git\s+/, '').trim();
+      const scenario = scenarios[currentStage];
+      const hint = document.getElementById('cli-hint');
+
+      // Check force push scenario
+      if (scenario.isForcePushStage) {
+        if (cmd === '-f' || cmd === 'push -f' || cmd === 'push origin main -f' || cmd === 'push origin main --force') {
+          applyPenalty(5000, "Unsafe Force Push (-f) Nuked Remote Tags!");
+          violations++;
+          return;
+        }
+
+        if (cmd === 'push origin main --force-with-lease' || cmd === 'push --force-with-lease') {
+          advanceStage();
+          return;
+        }
+      }
+
+      // Final stage check
+      if (scenario.isFinalStage) {
+        if (cmd === 'rebase --continue') {
+          advanceStage();
+          return;
+        }
+      }
+
+      // Conflict Resolution commands
+      if (cmd === 'checkout --ours') {
+        resolvedState = 'ours';
+        renderDiff();
+        hint.innerText = "Conflict resolved using OURS. Now run: git add .";
+        hint.className = "text-amber-300 font-bold";
+        return;
+      }
+
+      if (cmd === 'checkout --theirs') {
+        resolvedState = 'theirs';
+        renderDiff();
+        hint.innerText = "Conflict resolved using THEIRS. Now run: git add .";
+        hint.className = "text-emerald-300 font-bold";
+        return;
+      }
+
+      if (cmd === 'add .' || cmd === 'add ' + scenario.filename) {
+        if (!resolvedState) {
+          applyPenalty(1500, "Cannot stage with unmerged conflict markers!");
+          return;
+        }
+        isStaged = true;
+        renderDiff();
+        hint.innerText = "File staged! Run: git rebase --continue";
+        hint.className = "text-cyan-300 font-bold";
+        return;
+      }
+
+      if (cmd === 'rebase --continue') {
+        if (!resolvedState || !isStaged) {
+          applyPenalty(2000, "Must resolve and stage file before continuing!");
+          return;
+        }
+
+        // Validate choice
+        if (resolvedState === scenario.expectedAction) {
+          streak++;
+          document.getElementById('streak-counter').innerText = `${streak}x`;
+          advanceStage();
+        } else {
+          applyPenalty(3000, `Incorrect resolution choice! Expected: ${scenario.expectedAction.toUpperCase()}`);
+          resolvedState = null;
+          isStaged = false;
+          renderDiff();
+        }
+        return;
+      }
+
+      hint.innerText = `Unknown command: git ${cmd}`;
+      hint.className = "text-red-400 font-bold";
+    }
+
+    function advanceStage() {
+      currentStage++;
+      if (currentStage >= scenarios.length) {
+        endGame();
+      } else {
+        renderStage();
+      }
+    }
+
+    function applyPenalty(costPenalty, reason) {
+      elapsedTime += 2000;
+      runnerCost += costPenalty / 100;
+      streak = 0;
+
+      document.getElementById('runner-cost').innerText = `$${runnerCost.toFixed(2)}`;
+      document.getElementById('streak-counter').innerText = '0x';
+
+      const hint = document.getElementById('cli-hint');
+      hint.innerText = `⚠️ PENALTY: ${reason}`;
+      hint.className = 'text-red-500 font-bold animate-pulse';
+    }
+
+    function startGame() {
+      gameActive = true;
+      startTime = Date.now();
+      elapsedTime = 0;
+      runnerCost = 0;
+      streak = 0;
+      violations = 0;
+      currentStage = 0;
+
+      document.getElementById('gameover-modal').classList.add('hidden');
+      document.getElementById('cli-input').disabled = false;
+      document.getElementById('cli-input').focus();
+      document.getElementById('status-badge').innerText = 'REBASE_IN_PROGRESS';
+      document.getElementById('status-badge').className = 'bg-amber-950/80 border border-amber-500/50 text-amber-400 text-[11px] px-2.5 py-0.5 rounded font-bold uppercase tracking-widest ci-building';
+
+      renderStage();
+
+      timerInterval = setInterval(() => {
+        elapsedTime += 100;
+        runnerCost += 0.12; // ~$1.20 / sec CI cost burn for 20 stages
+
+        const totalSecs = (elapsedTime / 1000).toFixed(1);
+        const mins = Math.floor(totalSecs / 60).toString().padStart(2, '0');
+        const secs = (totalSecs % 60).toFixed(1).padStart(4, '0');
+
+        document.getElementById('timer').innerText = `${mins}:${secs}`;
+        document.getElementById('runner-cost').innerText = `$${runnerCost.toFixed(2)}`;
+      }, 100);
+    }
+
+    function endGame() {
+      gameActive = false;
+      clearInterval(timerInterval);
+
+      document.getElementById('progress-bar').style.width = '100%';
+      document.getElementById('cli-input').disabled = true;
+      document.getElementById('status-badge').innerText = 'PIPELINE_PASSED';
+      document.getElementById('status-badge').className = 'bg-emerald-950 border border-emerald-500/50 text-emerald-400 text-[11px] px-2.5 py-0.5 rounded font-bold uppercase tracking-widest';
+
+      const finalSecs = (elapsedTime / 1000).toFixed(1);
+
+      let rank = 'Rebase God 🔀';
+      if (runnerCost > 40) rank = 'Merge Conflict Novice 💩';
+      if (violations > 0) rank = 'Force-Push Destroyer 💣';
+
+      document.getElementById('final-time').innerText = `${finalSecs}s`;
+      document.getElementById('final-cost').innerText = `$${runnerCost.toFixed(2)}`;
+      document.getElementById('final-violations').innerText = violations;
+      document.getElementById('final-rank').innerText = rank;
+
+      document.getElementById('gameover-modal').classList.remove('hidden');
+    }
+
+    // Leaderboard Controller Methods
+    function setTimeframe(tf) {
+      currentTimeframe = tf;
+      ['daily', 'weekly', 'monthly', 'alltime'].forEach(t => {
+        const btn = document.getElementById(`tf-${t}`);
+        if (t === tf) {
+          btn.className = 'py-1 rounded bg-amber-500 text-slate-950 font-bold transition';
+        } else {
+          btn.className = 'py-1 rounded text-slate-400 hover:text-white transition';
+        }
+      });
+      fetchLeaderboard();
+    }
+
+    async function fetchLeaderboard() {
+      const container = document.getElementById('leaderboard-list');
+      try {
+        const res = await fetch(`/api/leaderboard/${GAME_ID}?timeframe=${currentTimeframe}&sort=asc&limit=10`);
+        const data = await res.json();
+
+        if (!data || data.length === 0) {
+          container.innerHTML = `<div class="text-slate-600 text-center py-4 text-[11px]">No scores for this period.</div>`;
+          return;
+        }
+
+        let html = '';
+        data.forEach((row, i) => {
+          const secs = (row.score_value / 1000).toFixed(1);
+          const cost = row.metadata.runner_cost ? `$${row.metadata.runner_cost.toFixed(2)}` : '$0.00';
+          html += `
+            <div class="flex items-center justify-between bg-slate-950/60 p-1.5 rounded border border-slate-800/80">
+              <div class="flex items-center gap-2">
+                <span class="font-bold ${i === 0 ? 'text-amber-400' : 'text-slate-500'}">#${i + 1}</span>
+                <span class="text-slate-200 font-semibold truncate max-w-[85px]">${escapeHtml(row.player_name)}</span>
+              </div>
+              <div class="text-right">
+                <div class="text-amber-300 font-bold text-[11px]">${secs}s</div>
+                <div class="text-[9px] text-red-400">${cost} bill</div>
+              </div>
+            </div>
+          `;
+        });
+        container.innerHTML = html;
+      } catch (err) {
+        container.innerHTML = `<div class="text-red-400 text-center py-4 text-[11px]">Failed to load scores.</div>`;
+      }
+    }
+
+    async function submitScore() {
+      const input = document.getElementById('player-name-input');
+      const name = input.value.trim() || 'anonymous';
+
+      const payload = {
+        gameId: GAME_ID,
+        playerName: name,
+        scoreValue: elapsedTime,
+        metadata: {
+          runner_cost: runnerCost,
+          violations: violations,
+          rank: document.getElementById('final-rank').innerText
+        }
+      };
+
+      const btn = document.getElementById('btn-submit-score');
+      btn.disabled = true;
+      btn.innerText = 'Posting...';
+
+      try {
+        await fetch('/api/leaderboard', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        await fetchLeaderboard();
+        btn.innerText = 'Submitted!';
+      } catch (err) {
+        console.error('Failed to submit score:', err);
+        btn.innerText = 'Error';
+      }
+    }
+
+    function resetGame() {
+      document.getElementById('gameover-modal').classList.add('hidden');
+      document.getElementById('btn-submit-score').disabled = false;
+      document.getElementById('btn-submit-score').innerText = 'Submit';
+      startGame();
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Incident Commander: Log Stream & Regex Analyzer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes pulse-red {
+      0%, 100% { background-color: rgba(239, 68, 68, 0.15); }
+      50% { background-color: rgba(239, 68, 68, 0.45); }
+    }
+    .sla-critical { animation: pulse-red 0.5s ease-in-out infinite; }
+    .crt-grid {
+      background-size: 30px 30px;
+      background-image: 
+        linear-gradient(to right, rgba(15, 23, 42, 0.6) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(15, 23, 42, 0.6) 1px, transparent 1px);
+    }
+    .regex-highlight {
+      background-color: rgba(245, 158, 11, 0.35);
+      color: #fef08a;
+      border-radius: 2px;
+      padding: 0 2px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-200 font-mono h-screen flex flex-col justify-between select-none overflow-hidden crt-grid">
+
+  <header class="bg-slate-900/90 border-b border-red-500/30 px-6 py-2.5 flex items-center justify-between shrink-0 shadow-xl">
+    <div class="flex items-center gap-4">
+      <div class="flex items-center gap-2">
+        <span class="w-3 h-3 rounded-full bg-red-500 animate-ping"></span>
+        <h1 class="font-bold text-base tracking-wider text-red-400">INCIDENT_COMMANDER // REGEX_SLA</h1>
+      </div>
+      <span id="status-badge" class="bg-red-950/80 border border-red-500/50 text-red-400 text-[11px] px-2.5 py-0.5 rounded font-bold uppercase tracking-widest">
+        SYSTEM_SEV_1
+      </span>
+    </div>
+
+    <div class="flex items-center gap-8 text-xs">
+      <div class="flex flex-col items-center">
+        <span class="text-slate-500 text-[10px] uppercase">SLA Budget Remaining</span>
+        <span id="sla-budget" class="text-base font-bold text-emerald-400">$100,000</span>
+      </div>
+      <div class="flex flex-col items-center">
+        <span class="text-slate-500 text-[10px] uppercase">Resolution Time</span>
+        <span id="timer" class="text-base font-bold text-amber-400">00:00.0</span>
+      </div>
+      <div class="flex flex-col items-center">
+        <span class="text-slate-500 text-[10px] uppercase">Downtime Loss</span>
+        <span id="financial-loss" class="text-base font-bold text-red-500">-$0</span>
+      </div>
+      <div class="flex flex-col items-center">
+        <span class="text-slate-500 text-[10px] uppercase">Regex Accuracy</span>
+        <span id="accuracy-counter" class="text-base font-bold text-cyan-400">100%</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 flex flex-col justify-between p-5 max-w-7xl mx-auto w-full overflow-hidden gap-4">
+    
+    <div class="bg-slate-900/90 border border-slate-800 rounded-lg p-3.5 shadow-lg flex items-center justify-between gap-4">
+      <div class="flex-1">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[10px] text-red-400 font-bold uppercase tracking-widest flex items-center gap-1.5">
+            <span>🚨 ACTIVE OUTAGE BRIEFING</span>
+          </span>
+          <span id="stage-indicator" class="text-xs text-slate-400 font-bold bg-slate-950 px-2.5 py-1 rounded border border-slate-800">
+            Incident 0 / 12
+          </span>
+        </div>
+        <div id="directive-text" class="text-slate-100 font-semibold text-xs leading-relaxed">
+          Press <kbd class="bg-slate-800 text-amber-300 border border-slate-600 px-1.5 py-0.5 rounded text-[11px]">SPACE</kbd> to assume Incident Command and initiate telemetry filter rules...
+        </div>
+      </div>
+      
+      <div class="w-48 bg-slate-950 h-2 rounded-full overflow-hidden border border-slate-800 shrink-0">
+        <div id="progress-bar" class="bg-red-500 h-full w-0 transition-all duration-300"></div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-[1fr_300px] gap-4 flex-1 overflow-hidden">
+      
+      <div class="flex flex-col justify-between bg-slate-900/80 border border-slate-800 rounded-lg p-3 overflow-hidden gap-3">
+        
+        <div class="bg-slate-950 border border-slate-700/80 rounded-lg p-3 space-y-2">
+          <div class="flex justify-between items-center text-[10px] text-slate-400 font-mono">
+            <span>ENTER REGEX PATTERN (Press Enter to Quarantine Log):</span>
+            <span id="regex-status" class="text-amber-400 font-bold">READY</span>
+          </div>
+          <div class="flex items-center gap-2 font-mono text-sm bg-slate-900 px-3 py-2 rounded border border-slate-800 focus-within:border-emerald-500">
+            <span class="text-amber-400 font-bold">/</span>
+            <input type="text" id="regex-input" disabled spellcheck="false" autocomplete="off" class="bg-transparent text-slate-100 outline-none flex-1 font-mono placeholder:text-slate-600" placeholder="e.g. 50[0-4]|TIMEOUT">
+            <span class="text-amber-400 font-bold">/g</span>
+          </div>
+        </div>
+
+        <div class="flex-1 bg-slate-950 rounded-lg border border-slate-800/80 p-3 flex flex-col justify-between overflow-hidden">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-1.5 mb-2 text-[10px] text-slate-500">
+            <span>LIVE_STREAM: stdout / stderr</span>
+            <span id="match-counter" class="text-cyan-400 font-bold">0 Target Logs Isolated</span>
+          </div>
+          <div id="log-terminal" class="flex-1 font-mono text-[11px] leading-relaxed overflow-y-auto space-y-1 text-slate-400 pr-1 select-text">
+            <div class="text-slate-600 italic">-- System idle. Awaiting Incident Commander authorization --</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-3 flex flex-col justify-between overflow-hidden">
+        <div>
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2 mb-2">
+            <span class="text-xs font-bold text-amber-400">🏆 INCIDENT COMMANDERS</span>
+            <span class="text-[10px] text-slate-500">SQLite API</span>
+          </div>
+
+          <div class="grid grid-cols-4 gap-1 bg-slate-950 p-1 rounded text-[10px] mb-2 text-center font-mono">
+            <button onclick="setTimeframe('daily')" id="tf-daily" class="py-1 rounded text-slate-400 hover:text-white transition">Day</button>
+            <button onclick="setTimeframe('weekly')" id="tf-weekly" class="py-1 rounded text-slate-400 hover:text-white transition">Week</button>
+            <button onclick="setTimeframe('monthly')" id="tf-monthly" class="py-1 rounded text-slate-400 hover:text-white transition">Month</button>
+            <button onclick="setTimeframe('alltime')" id="tf-alltime" class="py-1 rounded bg-amber-500 text-slate-950 font-bold transition">All</button>
+          </div>
+
+          <div id="leaderboard-list" class="space-y-1.5 text-xs overflow-y-auto max-h-[300px]">
+            <div class="text-slate-600 text-center py-4 text-[11px]">Loading top commanders...</div>
+          </div>
+        </div>
+        <div class="text-[10px] text-slate-500 text-center border-t border-slate-800/80 pt-2">
+          Sorted by Total MTTR Speed (ms)
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="bg-slate-900/90 border-t border-slate-800 px-6 py-2 text-[11px] text-slate-400 flex justify-between items-center shrink-0">
+    <div class="flex gap-4">
+      <span><kbd class="text-amber-300 font-bold">Enter</kbd> Execute Quarantine</span>
+      <span><kbd class="text-amber-300 font-bold">Esc</kbd> Clear Regex</span>
+      <span><kbd class="text-amber-300 font-bold">Space</kbd> Start / Restart</span>
+    </div>
+    <div class="text-slate-500">🔥 SLA BURN RATE: <span class="text-red-400 font-bold">$250/sec</span></div>
+  </footer>
+
+  <div id="gameover-modal" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4 z-50">
+    <div class="bg-slate-900 border-2 border-red-500 rounded-xl max-w-md w-full p-6 shadow-2xl text-center space-y-4">
+      <div class="text-3xl">🚒</div>
+      <div>
+        <h2 class="text-2xl font-bold text-slate-100">OUTAGE RESOLVED!</h2>
+        <p class="text-xs text-slate-400 mt-0.5">Post-Mortem Incident Telemetry Ready.</p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 text-left text-xs bg-slate-950 p-3 rounded-lg border border-slate-800 font-mono">
+        <div>
+          <span class="text-slate-500 block">Total Resolution Speed</span>
+          <span id="final-time" class="text-base font-bold text-amber-400">00:00.0</span>
+        </div>
+        <div>
+          <span class="text-slate-500 block">SLA Budget Remaining</span>
+          <span id="final-sla" class="text-base font-bold text-emerald-400">$100,000</span>
+        </div>
+        <div>
+          <span class="text-slate-500 block">Financial Downtime Loss</span>
+          <span id="final-loss" class="text-base font-bold text-red-400">-$0</span>
+        </div>
+        <div>
+          <span class="text-slate-500 block">Commander Rank</span>
+          <span id="final-rank" class="text-base font-bold text-cyan-400">SRE Legend</span>
+        </div>
+      </div>
+
+      <div class="space-y-2 text-left">
+        <label class="block text-[11px] text-slate-400 font-bold">Submit Call Sign to Leaderboard:</label>
+        <div class="flex gap-2">
+          <input type="text" id="player-name-input" maxlength="15" placeholder="e.g. sre_god_99" class="bg-slate-950 border border-slate-700 rounded px-3 py-1.5 text-xs text-slate-100 flex-1 outline-none focus:border-red-500">
+          <button id="btn-submit-score" onclick="submitScore()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-3 py-1.5 rounded text-xs transition">
+            Submit
+          </button>
+        </div>
+      </div>
+
+      <button onclick="resetGame()" class="w-full bg-red-600 hover:bg-red-500 text-slate-100 font-bold py-2 rounded text-xs transition">
+        Next Shift (Press Space)
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const GAME_ID = 'incident-commander';
+    let currentTimeframe = 'alltime';
+
+    let gameActive = false;
+    let startTime = null;
+    let timerInterval = null;
+    let elapsedTime = 0;
+    let slaRemaining = 100000;
+    let financialLoss = 0;
+    let totalAttempts = 0;
+    let validSubmissions = 0;
+
+    // 12 High-Pressure Incident Scenarios
+    const incidents = [
+      {
+        title: "1/12: Isolate Gateway 504 Timeouts",
+        directive: "Production checkout is failing. Isolate all HTTP 504 Gateway Timeout errors.",
+        targetRegex: /504/g,
+        logs: [
+          '2026-09-03T02:00:11.102Z [INFO] GET /api/v1/products 200 - 12ms',
+          '2026-09-03T02:00:11.115Z [ERROR] POST /api/v1/checkout 504 - Gateway Timeout',
+          '2026-09-03T02:00:11.120Z [INFO] GET /static/js/bundle.js 200 - 4ms',
+          '2026-09-03T02:00:11.135Z [ERROR] POST /api/v1/checkout 504 - Gateway Timeout',
+          '2026-09-03T02:00:11.140Z [INFO] GET /healthz 200 - 2ms'
+        ]
+      },
+      {
+        title: "2/12: Detect Rogue Subnet Attack",
+        directive: "DDoS detected from local internal range 10.200.x.x. Match all IP addresses starting with 10.200.",
+        targetRegex: /10\.200\.\d+\.\d+/g,
+        logs: [
+          '192.168.1.45 - - [03/Sep/2026] "GET /login HTTP/1.1" 200',
+          '10.200.44.102 - - [03/Sep/2026] "POST /xmlrpc.php HTTP/1.1" 403',
+          '172.16.0.5 - - [03/Sep/2026] "GET /dashboard HTTP/1.1" 200',
+          '10.200.88.219 - - [03/Sep/2026] "POST /xmlrpc.php HTTP/1.1" 403',
+          '192.168.1.99 - - [03/Sep/2026] "GET /favicon.ico HTTP/1.1" 304'
+        ]
+      },
+      {
+        title: "3/12: Isolate Critical DB Failures",
+        directive: "Database pool exhausted! Extract logs containing FATAL or CRITICAL error tags.",
+        targetRegex: /(FATAL|CRITICAL)/g,
+        logs: [
+          '02:14:01 [WARN] db_cluster: Query took 450ms',
+          '02:14:02 [FATAL] db_cluster: Max connections exceeded (1000/1000)',
+          '02:14:03 [INFO] db_cluster: Connection pool recycled',
+          '02:14:04 [CRITICAL] db_cluster: Primary node replication failed',
+          '02:14:05 [WARN] db_cluster: High memory utilization'
+        ]
+      },
+      {
+        title: "4/12: Extract SQL Injection Exploits",
+        directive: "WAF bypassed! Isolate malicious payload signatures containing 'UNION SELECT'.",
+        targetRegex: /UNION\s+SELECT/gi,
+        logs: [
+          'GET /items?id=45 200 45ms',
+          'GET /items?id=-1%20UNION%20SELECT%201,username,password%20FROM%20users 500 110ms',
+          'GET /items?id=88 200 12ms',
+          'GET /items?id=99%20union%20select%20null,version() 500 95ms',
+          'POST /search query="react hooks" 200 30ms'
+        ]
+      },
+      {
+        title: "5/12: Catch Java Memory Leaks",
+        directive: "K8s pod crashing. Match logs throwing 'OutOfMemoryError'.",
+        targetRegex: /OutOfMemoryError/g,
+        logs: [
+          'Exception in thread "main" java.lang.NullPointerException: object reference is null',
+          'Exception in thread "http-nio-8080-exec-4" java.lang.OutOfMemoryError: Java heap space',
+          'at com.app.service.PaymentService.processBatch(PaymentService.java:142)',
+          'Exception in thread "worker-2" java.lang.OutOfMemoryError: GC overhead limit exceeded',
+          'INFO com.app.metrics.Exporter - Exporting telemetry data'
+        ]
+      },
+      {
+        title: "6/12: Quarantined Unauthorized Calls",
+        directive: "Token theft detected! Match all HTTP 401 and 403 status codes.",
+        targetRegex: /\b(401|403)\b/g,
+        logs: [
+          '10.0.1.5 - "GET /api/v2/user HTTP/1.1" 200 45',
+          '10.0.1.88 - "GET /api/v2/admin HTTP/1.1" 403 12',
+          '10.0.1.12 - "POST /api/v2/vault HTTP/1.1" 401 8',
+          '10.0.1.5 - "GET /api/v2/settings HTTP/1.1" 200 18',
+          '10.0.1.90 - "DELETE /api/v2/keys HTTP/1.1" 403 14'
+        ]
+      },
+      {
+        title: "7/12: Isolate ISO-8601 Timestamps",
+        directive: "Log parser corrupt. Match valid ISO timestamps (YYYY-MM-DDTHH:MM:SS).",
+        targetRegex: /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/g,
+        logs: [
+          'timestamp="2026-09-03T02:15:30Z" level=info msg="Service initialized"',
+          'timestamp="03-09-2026 02:15:31" level=error msg="Malformed date payload"',
+          'timestamp="2026-09-03T02:15:32Z" level=warn msg="Cache miss ratio high"',
+          'timestamp="Sep 3 02:15:33" level=info msg="Heartbeat received"',
+          'timestamp="2026-09-03T02:15:34Z" level=debug msg="Garbage collection run"'
+        ]
+      },
+      {
+        title: "8/12: Filter Target UUID User IDs",
+        directive: "Account takeover in progress. Match standard formatted UUID v4 strings.",
+        targetRegex: /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
+        logs: [
+          'user_id=550e8400-e29b-41d4-a716-446655440000 status=compromised',
+          'user_id=usr_992123 status=verified',
+          'user_id=f47ac10b-58cc-4372-a567-0e02b2c3d479 status=compromised',
+          'user_id=12345678 status=active',
+          'user_id=c9bf9e57-1685-4c89-bafb-ff5af830be8a status=compromised'
+        ]
+      },
+      {
+        title: "9/12: Match Redis Key Evictions",
+        directive: "Cache cluster collapsing. Isolate keys matching 'evicted:session:*'.",
+        targetRegex: /evicted:session:[a-zA-Z0-9]+/g,
+        logs: [
+          '[REDIS] key=evicted:session:a8f9c2 status=OK',
+          '[REDIS] key=cached:product:102 status=ACTIVE',
+          '[REDIS] key=evicted:session:99b1d4 status=OK',
+          '[REDIS] key=rate_limit:ip:127.0.0.1 status=ACTIVE',
+          '[REDIS] key=evicted:session:33e4f1 status=OK'
+        ]
+      },
+      {
+        title: "10/12: Extract AWS IAM ARN Leaks",
+        directive: "Credentials leaked in log stream! Match valid AWS IAM ARNs (arn:aws:iam::...).",
+        targetRegex: /arn:aws:iam::\d{12}:[a-zA-Z0-9\/-]+/g,
+        logs: [
+          'credential_leak arn:aws:iam::123456789012:user/admin_service',
+          'config_env AWS_REGION=us-east-1',
+          'credential_leak arn:aws:iam::987654321098:role/prod_deployer',
+          'system_info kernel=5.15.0-88-generic',
+          'credential_leak arn:aws:iam::112233445566:root'
+        ]
+      },
+      {
+        title: "11/12: Catch JWT Auth Bearer Tokens",
+        directive: "Exfiltrated tokens in query strings! Match 'Bearer ' followed by token characters.",
+        targetRegex: /Bearer\s+[a-zA-Z0-9\._\-]+/g,
+        logs: [
+          'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c',
+          'Authorization: Basic dXNlcjpwYXNz',
+          'Authorization: Bearer eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signature',
+          'Authorization: ApiKey key_live_992318239',
+          'Authorization: Bearer eyJhbGciOiJIUzUxMiJ9.payload.hash'
+        ]
+      },
+      {
+        title: "12/12: Final Crisis - Full Outage Cascade",
+        directive: "Total cluster crash imminent! Match all lines with severity 'EMERGENCY' or 'ALERT'.",
+        targetRegex: /(EMERGENCY|ALERT)/g,
+        logs: [
+          '02:20:00 [EMERGENCY] Core router split-brain state detected',
+          '02:20:01 [INFO] Automated failover sequence engaged',
+          '02:20:02 [ALERT] Secondary datacenter bandwidth limit exceeded',
+          '02:20:03 [WARN] High packet drop on eth0',
+          '02:20:04 [EMERGENCY] Storage SAN volume unmounted unexpectedly'
+        ]
+      }
+    ];
+
+    let currentIncident = 0;
+
+    window.onload = () => {
+      setupInputs();
+      fetchLeaderboard();
+    };
+
+    function setupInputs() {
+      const input = document.getElementById('regex-input');
+      
+      input.addEventListener('input', () => {
+        evaluateRegexRealtime();
+      });
+
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          submitRegexQuarantine();
+        } else if (e.key === 'Escape') {
+          input.value = '';
+          evaluateRegexRealtime();
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (!gameActive && e.code === 'Space') {
+          e.preventDefault();
+          startGame();
+        }
+      });
+    }
+
+    function renderIncident() {
+      const scenario = incidents[currentIncident];
+      document.getElementById('directive-text').innerText = scenario.directive;
+      document.getElementById('stage-indicator').innerText = `Incident ${currentIncident + 1} / ${incidents.length}`;
+      document.getElementById('progress-bar').style.width = `${(currentIncident / incidents.length) * 100}%`;
+      
+      document.getElementById('regex-input').value = '';
+      document.getElementById('regex-status').innerText = 'AWAITING_INPUT';
+      document.getElementById('regex-status').className = 'text-amber-400 font-bold';
+      
+      renderLogs(scenario.logs);
+    }
+
+    function renderLogs(logs, highlightRegex = null) {
+      const terminal = document.getElementById('log-terminal');
+      terminal.innerHTML = '';
+
+      let totalMatches = 0;
+
+      logs.forEach(line => {
+        let displayLine = escapeHtml(line);
+
+        if (highlightRegex) {
+          try {
+            const matches = line.match(highlightRegex);
+            if (matches) {
+              totalMatches += matches.length;
+              displayLine = escapeHtml(line).replace(highlightRegex, (m) => `<span class="regex-highlight">${escapeHtml(m)}</span>`);
+            }
+          } catch(e) {}
+        }
+
+        const div = document.createElement('div');
+        div.className = 'py-0.5 border-b border-slate-900/50 hover:bg-slate-900/80 px-1 font-mono';
+        div.innerHTML = displayLine;
+        terminal.appendChild(div);
+      });
+
+      document.getElementById('match-counter').innerText = `${totalMatches} Log Segment(s) Highlighted`;
+    }
+
+    function evaluateRegexRealtime() {
+      if (!gameActive) return;
+      const inputVal = document.getElementById('regex-input').value;
+      const status = document.getElementById('regex-status');
+      const scenario = incidents[currentIncident];
+
+      if (!inputVal.trim()) {
+        status.innerText = 'AWAITING_INPUT';
+        status.className = 'text-amber-400 font-bold';
+        renderLogs(scenario.logs);
+        return;
+      }
+
+      try {
+        const userRegex = new RegExp(inputVal, 'gi');
+        status.innerText = 'VALID_SYNTAX';
+        status.className = 'text-emerald-400 font-bold';
+        renderLogs(scenario.logs, userRegex);
+      } catch (err) {
+        status.innerText = 'SYNTAX_ERROR';
+        status.className = 'text-red-500 font-bold';
+        renderLogs(scenario.logs);
+      }
+    }
+
+    function submitRegexQuarantine() {
+      if (!gameActive) return;
+
+      totalAttempts++;
+      const inputVal = document.getElementById('regex-input').value;
+      const scenario = incidents[currentIncident];
+
+      try {
+        const userRegex = new RegExp(inputVal, 'gi');
+        
+        // Check if user regex correctly isolates the required target logs
+        const targetLogsCount = scenario.logs.filter(l => scenario.targetRegex.test(l)).length;
+        scenario.targetRegex.lastIndex = 0; // reset regex index state
+
+        const userMatchedLogsCount = scenario.logs.filter(l => {
+          const match = userRegex.test(l);
+          userRegex.lastIndex = 0;
+          return match;
+        }).length;
+
+        if (userMatchedLogsCount >= targetLogsCount && targetLogsCount > 0) {
+          validSubmissions++;
+          currentIncident++;
+
+          if (currentIncident >= incidents.length) {
+            endGame();
+          } else {
+            renderIncident();
+          }
+        } else {
+          // Penalty for bad match
+          applySLAIncursion(1500, "Incomplete quarantine rule");
+        }
+      } catch (err) {
+        applySLAIncursion(3000, "Invalid Regex Compile Syntax");
+      }
+    }
+
+    function applySLAIncursion(msPenalty, reason) {
+      elapsedTime += msPenalty;
+      slaRemaining = Math.max(0, slaRemaining - 5000);
+      financialLoss += 5000;
+
+      document.getElementById('sla-budget').innerText = `$${slaRemaining.toLocaleString()}`;
+      document.getElementById('financial-loss').innerText = `-$${financialLoss.toLocaleString()}`;
+
+      const status = document.getElementById('regex-status');
+      status.innerText = `PENALTY: ${reason.toUpperCase()}`;
+      status.className = 'text-red-500 font-bold animate-pulse';
+    }
+
+    function startGame() {
+      gameActive = true;
+      startTime = Date.now();
+      elapsedTime = 0;
+      slaRemaining = 100000;
+      financialLoss = 0;
+      totalAttempts = 0;
+      validSubmissions = 0;
+      currentIncident = 0;
+
+      document.getElementById('gameover-modal').classList.add('hidden');
+      document.getElementById('regex-input').disabled = false;
+      document.getElementById('regex-input').focus();
+      document.getElementById('status-badge').innerText = 'ACTIVE_INCIDENT';
+      document.getElementById('status-badge').className = 'bg-red-950/80 border border-red-500/50 text-red-400 text-[11px] px-2.5 py-0.5 rounded font-bold uppercase tracking-widest sla-critical';
+
+      renderIncident();
+
+      timerInterval = setInterval(() => {
+        elapsedTime += 100;
+        slaRemaining = Math.max(0, slaRemaining - 25); // $250 / sec loss
+        financialLoss += 25;
+
+        const totalSecs = (elapsedTime / 1000).toFixed(1);
+        const mins = Math.floor(totalSecs / 60).toString().padStart(2, '0');
+        const secs = (totalSecs % 60).toFixed(1).padStart(4, '0');
+
+        document.getElementById('timer').innerText = `${mins}:${secs}`;
+        document.getElementById('sla-budget').innerText = `$${slaRemaining.toLocaleString()}`;
+        document.getElementById('financial-loss').innerText = `-$${financialLoss.toLocaleString()}`;
+
+        const acc = totalAttempts > 0 ? Math.round((validSubmissions / totalAttempts) * 100) : 100;
+        document.getElementById('accuracy-counter').innerText = `${acc}%`;
+
+        if (slaRemaining <= 0) {
+          endGame();
+        }
+      }, 100);
+    }
+
+    function endGame() {
+      gameActive = false;
+      clearInterval(timerInterval);
+
+      document.getElementById('progress-bar').style.width = '100%';
+      document.getElementById('regex-input').disabled = true;
+      document.getElementById('status-badge').innerText = 'OUTAGE_RESOLVED';
+      document.getElementById('status-badge').className = 'bg-emerald-950 border border-emerald-500/50 text-emerald-400 text-[11px] px-2.5 py-0.5 rounded font-bold uppercase tracking-widest';
+
+      const finalSecs = (elapsedTime / 1000).toFixed(1);
+      
+      let rank = 'SRE Legend 🛡️';
+      if (financialLoss > 20000) rank = 'Junior Sysadmin 📟';
+      if (financialLoss > 50000) rank = 'Resume Generating Event 💣';
+
+      document.getElementById('final-time').innerText = `${finalSecs}s`;
+      document.getElementById('final-sla').innerText = `$${slaRemaining.toLocaleString()}`;
+      document.getElementById('final-loss').innerText = `-$${financialLoss.toLocaleString()}`;
+      document.getElementById('final-rank').innerText = rank;
+
+      document.getElementById('gameover-modal').classList.remove('hidden');
+    }
+
+    // Leaderboard Controller Methods (plugged into MVC routes)
+    function setTimeframe(tf) {
+      currentTimeframe = tf;
+      ['daily', 'weekly', 'monthly', 'alltime'].forEach(t => {
+        const btn = document.getElementById(`tf-${t}`);
+        if (t === tf) {
+          btn.className = 'py-1 rounded bg-amber-500 text-slate-950 font-bold transition';
+        } else {
+          btn.className = 'py-1 rounded text-slate-400 hover:text-white transition';
+        }
+      });
+      fetchLeaderboard();
+    }
+
+    async function fetchLeaderboard() {
+      const container = document.getElementById('leaderboard-list');
+      try {
+        const res = await fetch(`/api/leaderboard/${GAME_ID}?timeframe=${currentTimeframe}&sort=asc&limit=10`);
+        const data = await res.json();
+
+        if (!data || data.length === 0) {
+          container.innerHTML = `<div class="text-slate-600 text-center py-4 text-[11px]">No scores for this period.</div>`;
+          return;
+        }
+
+        let html = '';
+        data.forEach((row, i) => {
+          const secs = (row.score_value / 1000).toFixed(1);
+          const sla = row.metadata.sla_remaining ? `$${row.metadata.sla_remaining.toLocaleString()}` : 'N/A';
+          html += `
+            <div class="flex items-center justify-between bg-slate-950/60 p-1.5 rounded border border-slate-800/80">
+              <div class="flex items-center gap-2">
+                <span class="font-bold ${i === 0 ? 'text-amber-400' : 'text-slate-500'}">#${i + 1}</span>
+                <span class="text-slate-200 font-semibold truncate max-w-[85px]">${escapeHtml(row.player_name)}</span>
+              </div>
+              <div class="text-right">
+                <div class="text-amber-300 font-bold text-[11px]">${secs}s</div>
+                <div class="text-[9px] text-emerald-400">${sla} SLA</div>
+              </div>
+            </div>
+          `;
+        });
+        container.innerHTML = html;
+      } catch (err) {
+        container.innerHTML = `<div class="text-red-400 text-center py-4 text-[11px]">Failed to load scores.</div>`;
+      }
+    }
+
+    async function submitScore() {
+      const input = document.getElementById('player-name-input');
+      const name = input.value.trim() || 'anonymous';
+
+      const payload = {
+        gameId: GAME_ID,
+        playerName: name,
+        scoreValue: elapsedTime,
+        metadata: {
+          sla_remaining: slaRemaining,
+          financial_loss: financialLoss,
+          rank: document.getElementById('final-rank').innerText
+        }
+      };
+
+      const btn = document.getElementById('btn-submit-score');
+      btn.disabled = true;
+      btn.innerText = 'Posting...';
+
+      try {
+        await fetch('/api/leaderboard', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        await fetchLeaderboard();
+        btn.innerText = 'Submitted!';
+      } catch (err) {
+        console.error('Failed to submit score:', err);
+        btn.innerText = 'Error';
+      }
+    }
+
+    function resetGame() {
+      document.getElementById('gameover-modal').classList.add('hidden');
+      document.getElementById('btn-submit-score').disabled = false;
+      document.getElementById('btn-submit-score').innerText = 'Submit';
+      startGame();
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+  </script>
+</body>
+</html>

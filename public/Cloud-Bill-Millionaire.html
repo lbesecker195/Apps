@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CLOUD BILL BILLIONAIRE // Cloud Expense Clicker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes pulse-red {
+      0%, 100% { box-shadow: inset 0 0 15px rgba(244, 63, 94, 0.2); }
+      50% { box-shadow: inset 0 0 35px rgba(244, 63, 94, 0.5); }
+    }
+    .invoice-warning { animation: pulse-red 1s infinite; }
+    .click-effect {
+      position: absolute;
+      pointer-events: none;
+      animation: floatUp 0.8s ease-out forwards;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(-40px) scale(1.2); }
+    }
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: #09090b; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #27272a; border-radius: 3px; }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 font-mono h-screen flex flex-col justify-between select-none overflow-hidden">
+
+  <!-- TOP HUD TELEMETRY -->
+  <header class="bg-zinc-900 border-b border-zinc-800 px-6 py-3 flex items-center justify-between shrink-0 shadow-2xl z-10">
+    <div class="flex items-center gap-4">
+      <div class="w-3 h-3 rounded-full bg-emerald-500 animate-ping"></div>
+      <div>
+        <h1 class="font-extrabold text-sm tracking-wider text-emerald-400">CLOUD_BILL_BILLIONAIRE // v2.6</h1>
+        <p class="text-[10px] text-zinc-500">OPERATOR: <span id="hud-user-display" class="text-zinc-300 font-bold">ANONYMOUS</span></p>
+      </div>
+    </div>
+
+    <!-- Live Financial Meters -->
+    <div class="flex items-center gap-4 text-xs">
+      <div class="bg-zinc-950 border border-zinc-800 px-3 py-1.5 rounded text-center min-w-[120px]">
+        <span class="text-[9px] text-zinc-500 uppercase block">Available Capital</span>
+        <span id="stat-capital" class="text-base font-black text-emerald-400">$0.00</span>
+      </div>
+
+      <div class="bg-zinc-950 border border-zinc-800 px-3 py-1.5 rounded text-center min-w-[120px]">
+        <span class="text-[9px] text-zinc-500 uppercase block">Net Cashflow / Sec</span>
+        <span id="stat-netflow" class="text-base font-black text-cyan-400">+$0.00</span>
+      </div>
+
+      <div class="bg-zinc-950 border border-rose-900/50 px-3 py-1.5 rounded text-center min-w-[130px]">
+        <span class="text-[9px] text-rose-400 uppercase block">30-Day Hosting Invoice</span>
+        <span id="stat-invoice" class="text-base font-black text-rose-500">$0.00</span>
+      </div>
+
+      <div class="bg-zinc-950 border border-amber-900/50 px-3 py-1.5 rounded text-center min-w-[100px]">
+        <span class="text-[9px] text-amber-400 uppercase block">Invoice Due In</span>
+        <span id="stat-timer" class="text-base font-black text-amber-400">30s</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN GAME AREA -->
+  <main class="flex-1 grid grid-cols-12 gap-4 p-4 min-h-0 max-w-[1600px] w-full mx-auto overflow-hidden">
+
+    <!-- LEFT COLUMN: CLICKER ENGINE & METRICS -->
+    <div class="col-span-4 bg-zinc-900/80 border border-zinc-800 rounded-xl p-4 flex flex-col min-h-0 overflow-y-auto custom-scrollbar shadow-lg gap-4">
+      <div>
+        <div class="flex items-center justify-between border-b border-zinc-800 pb-2 mb-4">
+          <span class="text-xs font-bold text-zinc-400 uppercase tracking-wider">🚀 Monetization Engine</span>
+          <span id="stat-multiplier" class="text-[10px] bg-emerald-950 border border-emerald-500/30 text-emerald-400 px-2 py-0.5 rounded font-bold">1.0x Valuation</span>
+        </div>
+
+        <!-- Interactive Clicker Button -->
+        <div id="click-zone" onclick="clickFeature(event)" class="relative bg-gradient-to-br from-emerald-900/40 via-zinc-900 to-zinc-950 border-2 border-emerald-500/40 hover:border-emerald-400 rounded-xl p-8 text-center cursor-pointer active:scale-[0.98] transition-all group shadow-xl">
+          <div class="text-5xl mb-2 group-hover:scale-110 transition-transform">⚡</div>
+          <h2 class="text-lg font-black text-emerald-300">LAUNCH FEATURE</h2>
+          <p class="text-xs text-zinc-400 mt-1">Click to trigger instant user feature transaction revenue</p>
+          <div class="mt-4 inline-block bg-emerald-950 border border-emerald-500/40 text-emerald-400 text-xs font-bold px-3 py-1 rounded">
+            +$<span id="stat-click-value">1.00</span> / Click
+          </div>
+        </div>
+      </div>
+
+      <!-- System Overhead Status -->
+      <div class="bg-zinc-950 border border-zinc-800 rounded-lg p-3 space-y-2 mt-auto">
+        <div class="flex justify-between items-center text-xs">
+          <span class="text-zinc-400">System Capacity Overhead</span>
+          <span id="stress-label" class="font-bold text-emerald-400">OPTIMAL (0%)</span>
+        </div>
+        <div class="w-full bg-zinc-900 h-2.5 rounded-full overflow-hidden border border-zinc-800">
+          <div id="stress-bar" class="bg-emerald-500 h-full w-0 transition-all duration-300"></div>
+        </div>
+        <div class="flex justify-between text-[10px] text-zinc-500 font-mono">
+          <span>Gross Revenue: <span id="stat-gross-arr">$0.00</span>/s</span>
+          <span>Infrastructure Burn: <span id="stat-burn-rate">$0.00</span>/s</span>
+        </div>
+      </div>
+
+      <!-- Venture Capital Prestige Section -->
+      <div class="bg-gradient-to-r from-amber-950/40 to-zinc-950 border border-amber-500/30 rounded-lg p-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-xs font-bold text-amber-400">🏛️ Venture Capital Buyout</h3>
+            <p class="text-[10px] text-zinc-400">Sell current architecture to boost permanent multiplier.</p>
+          </div>
+          <button onclick="raiseSeriesA()" id="btn-prestige" class="bg-amber-500 hover:bg-amber-400 disabled:opacity-30 disabled:hover:bg-amber-500 text-zinc-950 font-bold text-xs px-3 py-2 rounded transition">
+            Pivot
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MIDDLE COLUMN: CLOUD INFRASTRUCTURE & OPTIMIZATIONS -->
+    <div class="col-span-5 bg-zinc-900/80 border border-zinc-800 rounded-xl p-4 flex flex-col min-h-0 overflow-hidden shadow-lg">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-2 mb-3 shrink-0">
+        <span class="text-xs font-bold text-zinc-400 uppercase tracking-wider">☁️ Infrastructure & Upgrades</span>
+        <span class="text-[10px] text-zinc-500 font-mono">Discovered: <span id="stat-unlocked-count" class="text-emerald-400 font-bold">1</span>/20</span>
+      </div>
+
+      <div class="flex-1 min-h-0 overflow-y-auto pr-1 space-y-2 custom-scrollbar" id="shop-container">
+        <!-- Asset Cards dynamically injected -->
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN: LEADERBOARD & POLLING -->
+    <div class="col-span-3 bg-zinc-900/80 border border-zinc-800 rounded-xl p-4 flex flex-col min-h-0 justify-between overflow-hidden shadow-lg">
+      <div class="flex flex-col min-h-0 flex-1">
+        <div class="flex items-center justify-between border-b border-zinc-800 pb-2 mb-3 shrink-0">
+          <span class="text-xs font-bold text-emerald-400">🏆 GLOBAL ARCHITECTS</span>
+          <span id="poll-status" class="text-[9px] text-zinc-500 font-mono">Syncing...</span>
+        </div>
+
+        <div id="leaderboard-list" class="flex-1 min-h-0 space-y-1.5 text-xs overflow-y-auto pr-1 custom-scrollbar">
+          <div class="text-zinc-600 text-center py-8 text-[11px]">Connecting to Telemetry Network...</div>
+        </div>
+      </div>
+
+      <div class="border-t border-zinc-800/80 pt-3 text-[10px] text-zinc-500 text-center shrink-0">
+        <span>Automatic score sync w/ exponential backoff</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- USERNAME ENTRY MODAL -->
+  <div id="username-modal" class="fixed inset-0 bg-zinc-950/95 backdrop-blur-md flex items-center justify-center p-4 z-50">
+    <div class="bg-zinc-900 border-2 border-emerald-500/50 rounded-xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+      <div class="text-center">
+        <div class="text-4xl mb-2">💸</div>
+        <h2 class="text-xl font-bold text-zinc-100">CLOUD BILL BILLIONAIRE</h2>
+        <p class="text-xs text-zinc-400 mt-1">Initialize your system handle to start building multi-region cloud capacity and surviving monthly host invoices.</p>
+      </div>
+
+      <div class="space-y-2">
+        <label class="block text-[10px] uppercase font-bold text-zinc-400">System Handle / Operator Tag</label>
+        <input type="text" id="username-input" maxlength="16" placeholder="e.g. sys_architect" class="w-full bg-zinc-950 border border-zinc-700 rounded px-3 py-2 text-xs text-zinc-100 outline-none focus:border-emerald-500 font-mono">
+      </div>
+
+      <button onclick="confirmUsername()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold py-2 rounded text-xs transition">
+        Boot System Console
+      </button>
+    </div>
+  </div>
+
+  <!-- GAME OVER / BANKRUPTCY MODAL -->
+  <div id="bankruptcy-modal" class="hidden fixed inset-0 bg-rose-950/90 backdrop-blur-md flex items-center justify-center p-4 z-50">
+    <div class="bg-zinc-900 border-2 border-rose-500 rounded-xl max-w-md w-full p-6 shadow-2xl text-center space-y-4">
+      <div class="text-4xl">🚨</div>
+      <div>
+        <h2 class="text-2xl font-black text-rose-500">INFRASTRUCTURE LIQUIDATED</h2>
+        <p class="text-xs text-zinc-400 mt-1">Your capital dropped below zero when the 30-day hosting invoice arrived.</p>
+      </div>
+
+      <div class="bg-zinc-950 border border-zinc-800 p-3 rounded text-left text-xs space-y-1 font-mono">
+        <div class="flex justify-between">
+          <span class="text-zinc-500">Defaulted Invoice:</span>
+          <span id="final-bill" class="text-rose-400 font-bold">$0.00</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-zinc-500">Peak Run-Rate:</span>
+          <span id="final-valuation" class="text-emerald-400 font-bold">$0.00</span>
+        </div>
+      </div>
+
+      <button onclick="restartAccount()" class="w-full bg-rose-500 hover:bg-rose-400 text-zinc-950 font-bold py-2 rounded text-xs transition">
+        Restructure Infrastructure & Restart
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const GAME_ID = 'cloud-bill-billionaire';
+
+    // Core Game State
+    let username = '';
+    let capital = 100.0;
+    let maxCapital = 100.0;
+    let multiplier = 1.0;
+    const clickValue = 1.0;
+    let invoiceTimer = 30;
+
+    // Polling System State (Exponential Backoff)
+    let pollInterval = 10000;
+    let minPollInterval = 10000;
+    let maxPollInterval = 120000;
+    let pollTimer = null;
+
+    // 20 Tiers of Infrastructure Assets
+    const assets = [
+      { id: 'v-cpu', name: 'Micro Compute Core', baseCost: 15, cost: 15, arr: 1.20, burn: 0.60, count: 0, icon: '🖥️' },
+      { id: 'cdn-edge', name: 'Edge CDN Node', baseCost: 60, cost: 60, arr: 5.00, burn: 2.50, count: 0, icon: '🌐' },
+      { id: 'serverless-fn', name: 'Event-Driven Worker', baseCost: 250, cost: 250, arr: 22.00, burn: 11.00, count: 0, icon: '⚡' },
+      { id: 'mem-cache', name: 'In-Memory Cache Cluster', baseCost: 1000, cost: 1000, arr: 90.00, burn: 45.00, count: 0, icon: '⚡' },
+      { id: 'relational-db', name: 'Managed Distributed SQL', baseCost: 4000, cost: 4000, arr: 380.00, burn: 190.00, count: 0, icon: '🗄️' },
+      { id: 'traffic-balancer', name: 'Global Traffic Director', baseCost: 15000, cost: 15000, arr: 1500.00, burn: 750.00, count: 0, icon: '🔀' },
+      { id: 'nosql-store', name: 'Document Datastore Fleet', baseCost: 50000, cost: 50000, arr: 5200.00, burn: 2600.00, count: 0, icon: '📄' },
+      { id: 'container-fleet', name: 'Container Cluster Array', baseCost: 180000, cost: 180000, arr: 19000.00, burn: 9500.00, count: 0, icon: '☸️' },
+      { id: 'message-queue', name: 'Message Broker Pipeline', baseCost: 600000, cost: 600000, arr: 65000.00, burn: 32500.00, count: 0, icon: '📬' },
+      { id: 'search-engine', name: 'Distributed Search Cluster', baseCost: 2000000, cost: 2000000, arr: 220000.00, burn: 110000.00, count: 0, icon: '🔍' },
+      { id: 'object-vault', name: 'Multi-Region Blob Vault', baseCost: 7500000, cost: 7500000, arr: 850000.00, burn: 425000.00, count: 0, icon: '📦' },
+      { id: 'data-warehouse', name: 'Columnar Analytics Engine', baseCost: 25000000, cost: 25000000, arr: 2900000.00, burn: 1450000.00, count: 0, icon: '📊' },
+      { id: 'event-stream', name: 'Real-Time Telemetry Stream', baseCost: 90000000, cost: 90000000, arr: 10800000.00, burn: 5400000.00, count: 0, icon: '📡' },
+      { id: 'ai-inference', name: 'Neural Inference Accelerator', baseCost: 350000000, cost: 350000000, arr: 43000000.00, burn: 21500000.00, count: 0, icon: '🧠' },
+      { id: 'vector-index', name: 'High-Dimensional Vector Engine', baseCost: 1200000000, cost: 1200000000, arr: 155000000.00, burn: 77500000.00, count: 0, icon: '🕸️' },
+      { id: 'bare-metal', name: 'Dedicated Metal Grid', baseCost: 4500000000, cost: 4500000000, arr: 600000000.00, burn: 300000000.00, count: 0, icon: '🏬' },
+      { id: 'custom-asic', name: 'Proprietary Tensor Matrix', baseCost: 18000000000, cost: 18000000000, arr: 2400000000.00, burn: 1200000000.00, count: 0, icon: '🔬' },
+      { id: 'quantum-core', name: 'Cryogenic Quantum Unit', baseCost: 75000000000, cost: 75000000000, arr: 10200000000.00, burn: 5100000000.00, count: 0, icon: '⚛️' },
+      { id: 'orbital-datacenter', name: 'Orbital Satellite Compute', baseCost: 300000000000, cost: 300000000000, arr: 42000000000.00, burn: 21000000000.00, count: 0, icon: '🛰️' },
+      { id: 'fusion-grid', name: 'Fusion Mega-Compute Complex', baseCost: 1200000000000, cost: 1200000000000, arr: 175000000000.00, burn: 87500000000.00, count: 0, icon: '☀️' }
+    ];
+
+    // Cost Optimization Upgrades
+    const upgrades = [
+      { id: 'disk-cleanup', type: 'burn', name: 'Unused Disk Pruning', cost: 250, burnMultiplier: 0.90, bought: false, desc: 'Cuts hosting burn by 10%' },
+      { id: 'preemptible', type: 'burn', name: 'Preemptible Instance Scheduling', cost: 2000, burnMultiplier: 0.80, bought: false, desc: 'Cuts hosting burn by 20%' },
+      { id: 'capacity-lock', type: 'burn', name: 'Multi-Year Reserved Contract', cost: 25000, burnMultiplier: 0.65, bought: false, desc: 'Cuts hosting burn by 35%' },
+      { id: 'liquid-cooling', type: 'burn', name: 'Immersion Liquid Cooling', cost: 5000000, burnMultiplier: 0.60, bought: false, desc: 'Cuts hosting burn by 40%' },
+      { id: 'dark-fiber', type: 'burn', name: 'Proprietary Dark Fiber Backhaul', cost: 150000000, burnMultiplier: 0.50, bought: false, desc: 'Cuts hosting burn by 50%' },
+      { id: 'fusion-recycling', type: 'burn', name: 'Zero-Waste Plasma Recycler', cost: 10000000000, burnMultiplier: 0.40, bought: false, desc: 'Cuts hosting burn by 60%' }
+    ];
+
+    window.onload = () => {
+      const savedUser = localStorage.getItem('ib_username');
+      if (savedUser) {
+        username = savedUser;
+        document.getElementById('username-modal').classList.add('hidden');
+        document.getElementById('hud-user-display').innerText = username.toUpperCase();
+        startGame();
+      }
+    };
+
+    function confirmUsername() {
+      const input = document.getElementById('username-input').value.trim();
+      username = input || 'operator_' + Math.floor(Math.random() * 1000);
+      localStorage.setItem('ib_username', username);
+      document.getElementById('username-modal').classList.add('hidden');
+      document.getElementById('hud-user-display').innerText = username.toUpperCase();
+      startGame();
+    }
+
+    function startGame() {
+      document.getElementById('stat-click-value').innerText = formatCurrencyValue(clickValue * multiplier);
+      renderShop();
+      startLoop();
+      schedulePoll(minPollInterval);
+    }
+
+    function checkUnlocks() {
+      renderShop();
+    }
+
+    // Main Game Engine Loop (100ms Ticks)
+    function startLoop() {
+      setInterval(() => {
+        const grossArr = calculateGrossARR();
+        const burnRate = calculateBurnRate();
+        const netFlow = grossArr - burnRate;
+
+        capital += netFlow / 10;
+        if (capital < 0) capital = 0;
+
+        if (capital > maxCapital) {
+          maxCapital = capital;
+          checkUnlocks();
+        }
+
+        document.getElementById('stat-capital').innerText = formatCurrency(capital);
+
+        const netEl = document.getElementById('stat-netflow');
+        netEl.innerText = `${netFlow >= 0 ? '+' : ''}${formatCurrency(netFlow)}`;
+        netEl.className = `text-base font-black ${netFlow >= 0 ? 'text-cyan-400' : 'text-rose-500 animate-pulse'}`;
+
+        document.getElementById('stat-gross-arr').innerText = formatCurrency(grossArr);
+        document.getElementById('stat-burn-rate').innerText = formatCurrency(burnRate);
+
+        const monthlyInvoice = burnRate * 30;
+        document.getElementById('stat-invoice').innerText = formatCurrency(monthlyInvoice);
+
+        // Stress Gauge Calculation
+        const stressPercent = grossArr > 0 ? Math.min(100, (burnRate / grossArr) * 100) : (burnRate > 0 ? 100 : 0);
+        const stressBar = document.getElementById('stress-bar');
+        const stressLabel = document.getElementById('stress-label');
+
+        stressBar.style.width = `${stressPercent}%`;
+        if (stressPercent > 85) {
+          stressBar.className = 'bg-rose-500 h-full transition-all duration-300';
+          stressLabel.innerText = `CRITICAL OVERHEAD (${stressPercent.toFixed(0)}%)`;
+          stressLabel.className = 'font-bold text-rose-500 animate-pulse';
+        } else if (stressPercent > 60) {
+          stressBar.className = 'bg-amber-500 h-full transition-all duration-300';
+          stressLabel.innerText = `HEAVY LOAD (${stressPercent.toFixed(0)}%)`;
+          stressLabel.className = 'font-bold text-amber-400';
+        } else {
+          stressBar.className = 'bg-emerald-500 h-full transition-all duration-300';
+          stressLabel.innerText = `OPTIMAL (${stressPercent.toFixed(0)}%)`;
+          stressLabel.className = 'font-bold text-emerald-400';
+        }
+
+        updateShopButtons();
+      }, 100);
+
+      // Invoice Timer (1s ticks)
+      setInterval(() => {
+        invoiceTimer--;
+        document.getElementById('stat-timer').innerText = `${invoiceTimer}s`;
+
+        if (invoiceTimer <= 0) {
+          triggerInvoicePayment();
+          invoiceTimer = 30;
+        }
+      }, 1000);
+    }
+
+    function calculateGrossARR() {
+      let base = assets.reduce((sum, a) => sum + (a.arr * a.count), 0);
+      return base * multiplier;
+    }
+
+    function calculateBurnRate() {
+      let baseBurn = assets.reduce((sum, a) => sum + (a.burn * a.count), 0);
+      let burnMult = upgrades.filter(u => u.type === 'burn').reduce((mult, u) => u.bought ? mult * u.burnMultiplier : mult, 1.0);
+      return baseBurn * burnMult;
+    }
+
+    function clickFeature(e) {
+      const added = clickValue * multiplier;
+      capital += added;
+      if (capital > maxCapital) {
+        maxCapital = capital;
+        checkUnlocks();
+      }
+
+      const floatText = document.createElement('div');
+      floatText.className = 'click-effect font-bold text-emerald-400 text-sm';
+      floatText.innerText = `+${formatCurrency(added)}`;
+      floatText.style.left = `${e.clientX - 20}px`;
+      floatText.style.top = `${e.clientY - 20}px`;
+      document.body.appendChild(floatText);
+      setTimeout(() => floatText.remove(), 800);
+    }
+
+    function buyAsset(id) {
+      const asset = assets.find(a => a.id === id);
+      if (asset && capital >= asset.cost) {
+        capital -= asset.cost;
+        asset.count++;
+        asset.cost = Math.floor(asset.baseCost * Math.pow(1.18, asset.count));
+        renderShop();
+      }
+    }
+
+    function buyUpgrade(id) {
+      const upgrade = upgrades.find(u => u.id === id);
+      if (upgrade && !upgrade.bought && capital >= upgrade.cost) {
+        capital -= upgrade.cost;
+        upgrade.bought = true;
+        renderShop();
+      }
+    }
+
+    function triggerInvoicePayment() {
+      const burnRate = calculateBurnRate();
+      const invoiceTotal = burnRate * 30;
+
+      if (capital >= invoiceTotal) {
+        capital -= invoiceTotal;
+      } else {
+        document.getElementById('final-bill').innerText = formatCurrency(invoiceTotal);
+        document.getElementById('final-valuation').innerText = formatCurrency(calculateGrossARR());
+        document.getElementById('bankruptcy-modal').classList.remove('hidden');
+      }
+    }
+
+    function raiseSeriesA() {
+      if (calculateGrossARR() >= 500) {
+        multiplier += 0.8;
+        capital = 100.0;
+        maxCapital = 100.0;
+        assets.forEach(a => {
+          a.count = 0;
+          a.cost = a.baseCost;
+        });
+        upgrades.forEach(u => {
+          u.bought = false;
+        });
+        document.getElementById('stat-multiplier').innerText = `${multiplier.toFixed(1)}x Valuation`;
+        document.getElementById('stat-click-value').innerText = formatCurrencyValue(clickValue * multiplier);
+        checkUnlocks();
+      }
+    }
+
+    function restartAccount() {
+      capital = 100.0;
+      maxCapital = 100.0;
+      assets.forEach(a => {
+        a.count = 0;
+        a.cost = a.baseCost;
+      });
+      upgrades.forEach(u => {
+        u.bought = false;
+      });
+      invoiceTimer = 30;
+      document.getElementById('bankruptcy-modal').classList.add('hidden');
+      document.getElementById('stat-click-value').innerText = formatCurrencyValue(clickValue * multiplier);
+      checkUnlocks();
+    }
+
+    function renderShop() {
+      const container = document.getElementById('shop-container');
+      let unlockedAssetsCount = assets.filter(a => maxCapital >= a.baseCost || a.count > 0).length;
+      document.getElementById('stat-unlocked-count').innerText = unlockedAssetsCount;
+
+      let html = '<div class="text-[11px] font-bold text-zinc-400 uppercase mb-1">Infrastructure Capacity</div>';
+
+      // Render assets: Show first 5 at start, and always maintain at least 2 teasers visible
+      let assetDisplayedTeasers = 0;
+      assets.forEach((a, index) => {
+        const isPurchasableEver = maxCapital >= a.baseCost || a.count > 0;
+        const isFirst5 = index < 5;
+        const isTeaser = !isPurchasableEver;
+
+        let show = isFirst5 || isPurchasableEver;
+        if (!show && isTeaser && assetDisplayedTeasers < 2) {
+          show = true;
+          assetDisplayedTeasers++;
+        }
+        if (isFirst5 && isTeaser) {
+          assetDisplayedTeasers++;
+        }
+
+        if (show) {
+          html += `
+            <div class="bg-zinc-950 border ${isTeaser ? 'border-zinc-800/60 bg-zinc-950/50' : 'border-zinc-800 hover:border-zinc-700'} rounded-lg p-2.5 flex items-center justify-between transition">
+              <div class="flex items-center gap-2.5">
+                <span class="text-lg ${isTeaser ? 'opacity-40 filter blur-[0.5px]' : ''}">${isTeaser ? '🔒' : a.icon}</span>
+                <div>
+                  <div class="text-xs font-bold ${isTeaser ? 'text-zinc-500' : 'text-zinc-200'}">
+                    #${index + 1} ${a.name} ${isTeaser ? '<span class="text-[9px] text-amber-500/80 font-mono ml-1">[LOCKED NEXT TIER]</span>' : `<span class="text-emerald-400">x${a.count}</span>`}
+                  </div>
+                  <div class="text-[10px] text-zinc-500 font-mono">
+                    ${isTeaser ? '<span class="text-zinc-600 bg-zinc-900 px-1 py-0.5 rounded font-bold uppercase tracking-wider text-[9px] text-zinc-500">ARR/s: [REDACTED]</span> | <span class="text-zinc-600 bg-zinc-900 px-1 py-0.5 rounded font-bold uppercase tracking-wider text-[9px] text-zinc-500">Burn/s: [REDACTED]</span>' : `+${formatCurrency(a.arr)} ARR/s | <span class="text-rose-400">-${formatCurrency(a.burn)} Burn/s</span>`}
+                  </div>
+                </div>
+              </div>
+              <button onclick="buyAsset('${a.id}')" id="btn-asset-${a.id}" ${isTeaser ? 'disabled' : ''} class="bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/30 text-emerald-300 font-bold text-xs px-2 py-1 rounded transition disabled:opacity-30 min-w-[90px] text-right">
+                ${isTeaser ? '[REDACTED]' : formatCurrency(a.cost)}
+              </button>
+            </div>
+          `;
+        }
+      });
+
+      // Cost Optimization Upgrades: Show first 5 at start, and always maintain at least 2 teasers visible
+      html += '<div class="text-[11px] font-bold text-amber-400 uppercase mt-4 mb-1">Cost Optimization Tactics</div>';
+      
+      let upgradeDisplayedTeasers = 0;
+      upgrades.forEach((u, index) => {
+        const isUnlocked = maxCapital >= (u.cost * 0.4) || u.bought;
+        const isFirst5 = index < 5;
+        const isTeaser = !isUnlocked;
+
+        let show = isFirst5 || isUnlocked;
+        if (!show && isTeaser && upgradeDisplayedTeasers < 2) {
+          show = true;
+          upgradeDisplayedTeasers++;
+        }
+        if (isFirst5 && isTeaser) {
+          upgradeDisplayedTeasers++;
+        }
+
+        if (show) {
+          html += `
+            <div class="bg-zinc-950 border ${isTeaser ? 'border-zinc-800/60 bg-zinc-950/50' : 'border-zinc-800'} rounded-lg p-2.5 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-bold ${u.bought ? 'text-zinc-500 line-through' : (isTeaser ? 'text-zinc-500' : 'text-amber-300')}">
+                  ${u.name} ${isTeaser ? '<span class="text-[9px] text-amber-500/80 font-mono ml-1">[LOCKED NEXT TIER]</span>' : ''}
+                </div>
+                <div class="text-[10px] text-zinc-500">
+                  ${isTeaser ? 'Cuts hosting burn by <span class="bg-zinc-900 text-zinc-500 font-mono font-bold px-1 py-0.5 rounded text-[9px]">[REDACTED]</span>' : u.desc}
+                </div>
+              </div>
+              <button onclick="buyUpgrade('${u.id}')" id="btn-upgrade('${u.id}')" ${u.bought || isTeaser ? 'disabled' : ''} class="bg-amber-950 hover:bg-amber-900 border border-amber-500/30 text-amber-300 font-bold text-xs px-2 py-1 rounded transition disabled:opacity-20">
+                ${u.bought ? 'Applied' : (isTeaser ? '[REDACTED]' : formatCurrency(u.cost))}
+              </button>
+            </div>
+          `;
+        }
+      });
+
+      container.innerHTML = html;
+    }
+
+    function updateShopButtons() {
+      assets.forEach(a => {
+        const btn = document.getElementById(`btn-asset-${a.id}`);
+        const isPurchasableEver = maxCapital >= a.baseCost || a.count > 0;
+        if (btn) btn.disabled = capital < a.cost || !isPurchasableEver;
+      });
+      upgrades.forEach(u => {
+        const btn = document.getElementById(`btn-upgrade('${u.id}')`);
+        const isUnlocked = maxCapital >= (u.cost * 0.4) || u.bought;
+        if (btn && !u.bought) btn.disabled = capital < u.cost || !isUnlocked;
+      });
+
+      const btnPrestige = document.getElementById('btn-prestige');
+      if (btnPrestige) btnPrestige.disabled = calculateGrossARR() < 500;
+    }
+
+    function formatCurrencyValue(num) {
+      if (num >= 1e12) return (num / 1e12).toFixed(2) + 'T';
+      if (num >= 1e9) return (num / 1e9).toFixed(2) + 'B';
+      if (num >= 1e6) return (num / 1e6).toFixed(2) + 'M';
+      if (num >= 1e3) return (num / 1e3).toFixed(2) + 'k';
+      return num.toFixed(2);
+    }
+
+    function formatCurrency(num) {
+      return '$' + formatCurrencyValue(num);
+    }
+
+    function schedulePoll(delay) {
+      clearTimeout(pollTimer);
+      pollTimer = setTimeout(async () => {
+        const success = await syncLeaderboard();
+        if (success) {
+          pollInterval = minPollInterval;
+          document.getElementById('poll-status').innerText = 'Synced';
+          document.getElementById('poll-status').className = 'text-[9px] text-emerald-400 font-mono';
+        } else {
+          pollInterval = Math.min(pollInterval * 2, maxPollInterval);
+          document.getElementById('poll-status').innerText = `Retry in ${pollInterval / 1000}s`;
+          document.getElementById('poll-status').className = 'text-[9px] text-rose-400 font-mono';
+        }
+        schedulePoll(pollInterval);
+      }, delay);
+    }
+
+    async function syncLeaderboard() {
+      const container = document.getElementById('leaderboard-list');
+      try {
+        await fetch('/api/leaderboard', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            gameId: GAME_ID,
+            playerName: username,
+            scoreValue: Math.floor(calculateGrossARR()),
+            metadata: { capital: capital }
+          })
+        });
+
+        const res = await fetch(`/api/leaderboard/${GAME_ID}?limit=8&sort=desc`);
+        if (!res.ok) throw new Error('Network error');
+
+        const data = await res.json();
+        if (!data || data.length === 0) {
+          container.innerHTML = '<div class="text-zinc-600 text-center py-4 text-[11px]">No active telemetry nodes.</div>';
+          return true;
+        }
+
+        let html = '';
+        data.forEach((row, i) => {
+          html += `
+            <div class="flex items-center justify-between bg-zinc-950 p-2 rounded border border-zinc-800">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-xs ${i === 0 ? 'text-amber-400' : 'text-zinc-500'}">#${i + 1}</span>
+                <span class="text-zinc-200 font-bold truncate max-w-[90px]">${escapeHtml(row.player_name)}</span>
+              </div>
+              <div class="text-right">
+                <div class="text-emerald-400 font-bold text-xs">${formatCurrency(row.score_value)}/s</div>
+              </div>
+            </div>
+          `;
+        });
+        container.innerHTML = html;
+        return true;
+      } catch (err) {
+        return false;
+      }
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+  </script>
+</body>
+</html>

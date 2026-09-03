@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Free Online SQLite & Parquet File Viewer — Client-Side SQL</title>
+  <meta name="description" content="Open, query, and export SQLite databases and Parquet files directly in your web browser. Free, fast, private, and works completely offline.">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/sql-asm.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hyparquet@0.4.2/dist/hyparquet.min.js"></script>
+</head>
+<body class="bg-slate-900 text-slate-200 font-sans h-screen flex flex-col overflow-hidden select-none">
+
+  <header class="bg-slate-800 border-b border-slate-700 px-5 py-3 flex items-center justify-between shrink-0">
+    <div class="flex items-center gap-3">
+      <h1 class="text-sky-400 font-mono font-bold text-lg">📊 Query SQLite & Parquet Files Directly in Your Browser</h1>
+      <span class="text-xs bg-slate-700 text-slate-300 px-2 py-0.5 rounded border border-slate-600 font-mono">100% Offline / Client-Side</span>
+    </div>
+    
+    <div class="flex items-center gap-3 text-xs font-mono">
+      <div id="file-status" class="text-slate-400">
+        Status: <span class="text-amber-400 font-semibold">Initializing...</span>
+      </div>
+      <button onclick="loadDemoDatabase()" class="bg-slate-700 hover:bg-slate-600 border border-slate-600 text-slate-200 font-bold px-2.5 py-1.5 rounded transition text-[11px]" title="Reset to default sample dataset">
+        🔄 Reset to Demo DB
+      </button>
+      <button id="btn-export-csv" onclick="exportResultsCSV()" disabled class="bg-slate-700 opacity-50 cursor-not-allowed hover:bg-slate-600 text-slate-200 font-bold px-3 py-1.5 rounded transition flex items-center gap-1.5">
+        📥 Export CSV
+      </button>
+    </div>
+  </header>
+
+  <div class="grid grid-cols-[320px_1fr] flex-1 overflow-hidden">
+    
+    <aside class="bg-slate-800/60 border-r border-slate-700 flex flex-col overflow-hidden">
+      
+      <div class="p-4 border-b border-slate-700 bg-slate-800/90">
+        <label id="dropzone" class="border-2 border-dashed border-slate-600 hover:border-sky-400 bg-slate-900/50 hover:bg-slate-900/80 rounded-lg p-4 flex flex-col items-center justify-center cursor-pointer transition text-center group">
+          <svg class="w-8 h-8 text-slate-500 group-hover:text-sky-400 mb-2 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+          </svg>
+          <span class="text-xs font-semibold text-slate-300 group-hover:text-sky-300">Drop file to overwrite database</span>
+          <span class="text-[10px] text-slate-500 mt-1">Supports .sqlite, .db, .parquet</span>
+          <input type="file" id="file-input" accept=".sqlite,.db,.sqlite3,.parquet" class="hidden" onchange="handleFileSelect(event)">
+        </label>
+      </div>
+
+      <div class="p-3 border-b border-slate-700 bg-slate-800/40 flex items-center justify-between">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Schema Browser</span>
+        <span id="table-count-badge" class="text-[10px] bg-slate-700 text-slate-300 px-1.5 py-0.5 rounded font-mono">0 tables</span>
+      </div>
+
+      <div id="schema-container" class="flex-1 overflow-y-auto p-3 font-mono text-xs space-y-3">
+        <div class="text-slate-500 text-center text-xs py-8">
+          Initializing database engine...
+        </div>
+      </div>
+    </aside>
+
+    <main class="grid grid-rows-[220px_45px_1fr] overflow-hidden">
+      
+      <div class="relative bg-slate-950 border-b border-slate-700">
+        <textarea id="sql-editor" spellcheck="false" class="w-full h-full bg-transparent text-slate-100 p-4 font-mono text-sm resize-none outline-none leading-relaxed select-text" placeholder="-- Write your SQL query here... (Press Ctrl+Enter or Cmd+Enter to Execute)"></textarea>
+      </div>
+
+      <div class="bg-slate-800 border-b border-slate-700 flex items-center justify-between px-4">
+        <div class="flex gap-2">
+          <button id="btn-run" onclick="executeQuery()" class="bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white font-bold px-4 py-1.5 rounded text-xs transition flex items-center gap-1.5 shadow">
+            ▶ Run Query (Ctrl+Enter)
+          </button>
+          <button onclick="clearEditor()" class="bg-slate-700 hover:bg-slate-600 text-slate-300 font-bold px-3 py-1.5 rounded text-xs transition">
+            Clear Editor
+          </button>
+        </div>
+
+        <div class="font-mono text-xs text-slate-400 flex gap-4">
+          <span>Rows: <strong id="stat-rows" class="text-slate-200">0</strong></span>
+          <span>Execution: <strong id="stat-time" class="text-slate-200">0.00</strong> ms</span>
+        </div>
+      </div>
+
+      <div id="results-container" class="overflow-auto p-4 bg-slate-900 select-text">
+        <div class="text-slate-500 font-mono text-xs text-center mt-12">
+          No query results to display.
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    let SQL = null;
+    let db = null;
+    let currentResults = null;
+
+    // Load SQL.js ASM engine on startup (Works reliably on file:// protocol)
+    window.onload = async () => {
+      try {
+        SQL = await initSqlJs();
+        loadDemoDatabase();
+      } catch (err) {
+        updateStatus("Failed to initialize SQL Engine", "text-red-400");
+        console.error("SQL initialization error:", err);
+      }
+      setupDragAndDrop();
+    };
+
+    function loadDemoDatabase() {
+      if (db) db.close();
+      db = new SQL.Database();
+
+      // Seed Default Sample Database Schema
+      db.run(`
+        CREATE TABLE users (id INT PRIMARY KEY, name TEXT, email TEXT, country TEXT, created_at TEXT);
+        CREATE TABLE products (id INT PRIMARY KEY, product_name TEXT, category TEXT, price REAL);
+        CREATE TABLE orders (id INT PRIMARY KEY, user_id INT, product_id INT, amount INT, status TEXT, timestamp TEXT);
+
+        INSERT INTO users VALUES 
+          (1, 'Alice Smith', 'alice@example.com', 'US', '2026-01-15'),
+          (2, 'Bob Jones', 'bob@example.com', 'UK', '2026-02-01'),
+          (3, 'Charlie Brown', 'charlie@example.com', 'CA', '2026-02-10'),
+          (4, 'Diana Prince', 'diana@example.com', 'US', '2026-03-05');
+
+        INSERT INTO products VALUES 
+          (101, 'Developer Mechanical Keyboard', 'Electronics', 149.99),
+          (102, 'UltraWide Monitor 34"', 'Electronics', 499.50),
+          (103, 'Ergonomic Desk Chair', 'Furniture', 299.00),
+          (104, 'Coffee Beans (1kg)', 'Pantry', 24.50);
+
+        INSERT INTO orders VALUES 
+          (1001, 1, 101, 1, 'completed', '2026-03-10 10:14:00'),
+          (1002, 1, 104, 2, 'completed', '2026-03-10 10:15:00'),
+          (1003, 2, 102, 1, 'shipped', '2026-03-11 14:22:00'),
+          (1004, 3, 103, 1, 'pending', '2026-03-12 09:05:00'),
+          (1005, 4, 101, 1, 'completed', '2026-03-12 11:40:00');
+      `);
+
+      updateStatus("Loaded Demo Database", "text-emerald-400");
+      enableControls();
+      renderSchema();
+
+      // Populate default demonstration SQL
+      document.getElementById("sql-editor").value = 
+`SELECT 
+  o.id AS order_id, 
+  u.name AS customer, 
+  p.product_name, 
+  p.price, 
+  o.status 
+FROM orders o
+JOIN users u ON o.user_id = u.id
+JOIN products p ON o.product_id = p.id;`;
+
+      executeQuery();
+    }
+
+    function updateStatus(text, colorClass = "text-slate-300") {
+      const el = document.getElementById("file-status");
+      el.innerHTML = `Status: <span class="${colorClass} font-semibold">${text}</span>`;
+    }
+
+    function setupDragAndDrop() {
+      const dropzone = document.getElementById("dropzone");
+
+      ["dragenter", "dragover"].forEach(eventName => {
+        dropzone.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          dropzone.classList.add("border-sky-400", "bg-slate-800");
+        }, false);
+      });
+
+      ["dragleave", "drop"].forEach(eventName => {
+        dropzone.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          dropzone.classList.remove("border-sky-400", "bg-slate-800");
+        }, false);
+      });
+
+      dropzone.addEventListener("drop", (e) => {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        if (files.length > 0) processFile(files[0]);
+      });
+    }
+
+    function handleFileSelect(e) {
+      if (e.target.files.length > 0) {
+        processFile(e.target.files[0]);
+      }
+    }
+
+    async function processFile(file) {
+      updateStatus(`Loading ${file.name}...`, "text-amber-400");
+      const extension = file.name.split('.').pop().toLowerCase();
+
+      const reader = new FileReader();
+      reader.onload = async function() {
+        try {
+          const buffer = reader.result;
+
+          if (["sqlite", "db", "sqlite3"].includes(extension)) {
+            loadSQLiteBuffer(new Uint8Array(buffer), file.name);
+          } else if (extension === "parquet") {
+            await loadParquetBuffer(buffer, file.name);
+          } else {
+            alert("Unsupported file format. Please upload .sqlite, .db, or .parquet files.");
+            updateStatus("Invalid file format", "text-red-400");
+          }
+        } catch (err) {
+          console.error(err);
+          alert("Error parsing file: " + err.message);
+          updateStatus("Error loading file", "text-red-400");
+        }
+      };
+
+      reader.readAsArrayBuffer(file);
+    }
+
+    function loadSQLiteBuffer(uint8Array, fileName) {
+      if (db) db.close();
+      db = new SQL.Database(uint8Array);
+      updateStatus(`Loaded: ${fileName}`, "text-emerald-400");
+      enableControls();
+      renderSchema();
+      
+      const tables = getTableNames();
+      if (tables.length > 0) {
+        document.getElementById("sql-editor").value = `SELECT * FROM "${tables[0]}" LIMIT 50;`;
+        executeQuery();
+      }
+    }
+
+    async function loadParquetBuffer(arrayBuffer, fileName) {
+      if (db) db.close();
+      db = new SQL.Database();
+
+      const tableName = fileName.replace(/[^a-zA-Z0-9_]/g, "_").replace(/^_+|_+$/g, "") || "parquet_data";
+
+      hyparquet.parquetRead({
+        file: arrayBuffer,
+        onComplete: (rows) => {
+          if (!rows || rows.length === 0) {
+            alert("Parquet file contains no records.");
+            return;
+          }
+
+          const sample = rows[0];
+          const keys = Object.keys(sample);
+
+          const colDefs = keys.map(k => `"${k}" TEXT`).join(", ");
+          db.run(`CREATE TABLE "${tableName}" (${colDefs});`);
+
+          db.run("BEGIN TRANSACTION;");
+          const placeholders = keys.map(() => "?").join(",");
+          const stmt = db.prepare(`INSERT INTO "${tableName}" VALUES (${placeholders});`);
+          
+          rows.forEach(row => {
+            const values = keys.map(k => {
+              const val = row[k];
+              return (typeof val === "object" && val !== null) ? JSON.stringify(val) : val;
+            });
+            stmt.run(values);
+          });
+          stmt.free();
+          db.run("COMMIT;");
+
+          updateStatus(`Loaded Parquet: ${fileName}`, "text-emerald-400");
+          enableControls();
+          renderSchema();
+
+          document.getElementById("sql-editor").value = `SELECT * FROM "${tableName}" LIMIT 50;`;
+          executeQuery();
+        }
+      });
+    }
+
+    function enableControls() {
+      const btnRun = document.getElementById("btn-run");
+      btnRun.disabled = false;
+      btnRun.classList.remove("opacity-50", "cursor-not-allowed");
+    }
+
+    function getTableNames() {
+      if (!db) return [];
+      const res = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';");
+      if (res.length === 0) return [];
+      return res[0].values.map(v => v[0]);
+    }
+
+    function renderSchema() {
+      const container = document.getElementById("schema-container");
+      const tables = getTableNames();
+
+      document.getElementById("table-count-badge").innerText = `${tables.length} table${tables.length === 1 ? '' : 's'}`;
+
+      if (tables.length === 0) {
+        container.innerHTML = `<div class="text-slate-500 text-center text-xs py-4">No user tables found in database.</div>`;
+        return;
+      }
+
+      let html = "";
+      tables.forEach(tableName => {
+        const info = db.exec(`PRAGMA table_info("${tableName}");`);
+        const columns = info.length > 0 ? info[0].values : [];
+
+        html += `
+          <div class="space-y-1 bg-slate-900/40 p-2 rounded border border-slate-700/60">
+            <div class="text-sky-400 font-bold cursor-pointer hover:underline flex items-center justify-between" onclick="quickSelect('${tableName}')">
+              <span>📋 ${tableName}</span>
+              <span class="text-[10px] text-slate-500 font-normal">Query ➔</span>
+            </div>
+            <div class="ml-2 text-slate-400 space-y-0.5 border-l border-slate-700 pl-2 mt-1">
+              ${columns.map(c => `
+                <div class="flex justify-between text-[11px]">
+                  <span class="text-slate-300">${c[1]}</span>
+                  <span class="text-slate-500">${c[2]}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function quickSelect(tableName) {
+      document.getElementById("sql-editor").value = `SELECT * FROM "${tableName}" LIMIT 50;`;
+      executeQuery();
+    }
+
+    function executeQuery() {
+      const sql = document.getElementById("sql-editor").value.trim();
+      const resultsContainer = document.getElementById("results-container");
+      const btnExport = document.getElementById("btn-export-csv");
+
+      if (!sql || !db) return;
+
+      const t0 = performance.now();
+      try {
+        const res = db.exec(sql);
+        const t1 = performance.now();
+
+        document.getElementById("stat-time").innerText = (t1 - t0).toFixed(2);
+
+        if (res.length === 0) {
+          document.getElementById("stat-rows").innerText = "0";
+          resultsContainer.innerHTML = `<div class="text-slate-500 font-mono text-xs">Statement executed successfully. No rows returned.</div>`;
+          currentResults = null;
+          btnExport.disabled = true;
+          btnExport.classList.add("opacity-50", "cursor-not-allowed");
+          return;
+        }
+
+        const columns = res[0].columns;
+        const values = res[0].values;
+        currentResults = { columns, values };
+
+        document.getElementById("stat-rows").innerText = values.length;
+
+        btnExport.disabled = false;
+        btnExport.classList.remove("opacity-50", "cursor-not-allowed");
+
+        let html = `<table class="w-full border-collapse font-mono text-xs text-left">
+          <thead><tr class="bg-slate-800 text-sky-400 sticky top-0 border-b border-slate-700">`;
+        columns.forEach(col => html += `<th class="p-2 border border-slate-700 font-semibold">${col}</th>`);
+        html += `</tr></thead><tbody class="divide-y divide-slate-800">`;
+
+        values.forEach(row => {
+          html += `<tr class="bg-slate-800/30 hover:bg-slate-800/70 transition-colors">`;
+          row.forEach(cell => {
+            const displayVal = cell === null ? `<span class="text-slate-600 italic">NULL</span>` : escapeHtml(String(cell));
+            html += `<td class="p-2 border border-slate-700/80 max-w-[350px] truncate" title="${escapeHtml(String(cell))}">${displayVal}</td>`;
+          });
+          html += `</tr>`;
+        });
+
+        html += `</tbody></table>`;
+        resultsContainer.innerHTML = html;
+
+      } catch (err) {
+        document.getElementById("stat-rows").innerText = "0";
+        btnExport.disabled = true;
+        btnExport.classList.add("opacity-50", "cursor-not-allowed");
+        resultsContainer.innerHTML = `<div class="bg-red-500/10 border border-red-500/50 text-red-400 p-3 rounded-md font-mono text-xs"><strong>SQL Error:</strong> ${err.message}</div>`;
+      }
+    }
+
+    function exportResultsCSV() {
+      if (!currentResults) return;
+
+      const { columns, values } = currentResults;
+      let csvContent = "data:text/csv;charset=utf-8,";
+      
+      csvContent += columns.map(c => `"${c.replace(/"/g, '""')}"`).join(",") + "\n";
+      values.forEach(row => {
+        csvContent += row.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(",") + "\n";
+      });
+
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      link.setAttribute("download", "query_export.csv");
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    function clearEditor() {
+      document.getElementById("sql-editor").value = "";
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        executeQuery();
+      }
+    });
+  </script>
+</body>
+</html>

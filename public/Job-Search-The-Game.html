@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Job Search The Game</title>
+  <meta name="description" content="Gamified job Search to keep people with ADD productive.">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          boxShadow: {
+            glow: '0 0 30px rgba(129, 140, 248, 0.15)'
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100">
+  <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+    <header class="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <div>
+        <h1 class="mb-1 text-sm font-semibold uppercase tracking-[0.25em] text-indigo-400">🎮 Job Search, The Game</h1>
+        <h2 class="text-3xl font-black tracking-tight sm:text-4xl">Keep playing until the offer drops.</h2>
+        <p class="mt-2 max-w-2xl text-slate-400">Turn job hunting into quests, XP, loot, streaks, achievements, and tiny wins you can actually control.</p>
+      </div>
+      <div class="flex gap-2">
+        <button id="randomQuestBtn" class="rounded-xl bg-indigo-500 px-4 py-2.5 font-bold shadow-glow transition hover:bg-indigo-400">🎲 Random Quest</button>
+        <button id="resetBtn" class="rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 font-semibold text-slate-300 transition hover:bg-slate-800">Reset</button>
+      </div>
+    </header>
+
+    <section class="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 shadow-glow">
+        <div class="flex items-center justify-between"><span class="text-sm text-slate-400">Level</span><span id="levelName" class="rounded-full bg-indigo-500/15 px-2.5 py-1 text-xs font-bold text-indigo-300">Recruit</span></div>
+        <div class="mt-2 text-4xl font-black" id="levelNumber">1</div>
+        <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-800"><div id="xpBar" class="h-full rounded-full bg-indigo-500 transition-all"></div></div>
+        <div class="mt-2 text-xs text-slate-400"><span id="xpText">0 / 100 XP</span></div>
+      </div>
+      <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
+        <span class="text-sm text-slate-400">💰 Job Coins</span>
+        <div class="mt-2 text-4xl font-black" id="coins">0</div>
+        <p class="mt-2 text-xs text-slate-500">Spend them on real-world rewards.</p>
+      </div>
+      <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
+        <span class="text-sm text-slate-400">🔥 Streak</span>
+        <div class="mt-2 text-4xl font-black" id="streak">0</div>
+        <p id="streakText" class="mt-2 text-xs text-slate-500">Start today's quest.</p>
+      </div>
+      <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
+        <span class="text-sm text-slate-400">🏆 Achievements</span>
+        <div class="mt-2 text-4xl font-black"><span id="achievementCount">0</span><span class="text-xl text-slate-500"> / 11</span></div>
+        <p class="mt-2 text-xs text-slate-500">Unlock them by taking action.</p>
+      </div>
+    </section>
+
+    <div class="grid gap-6 lg:grid-cols-[1.25fr_.75fr]">
+      <main class="space-y-6">
+        <section class="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
+          <div class="mb-4 flex items-start justify-between gap-4">
+            <div><h2 class="text-xl font-extrabold">🗺️ Today's Quest</h2><p class="mt-1 text-sm text-slate-400">Complete the minimum. Extra grinding is optional.</p></div>
+            <div id="questStatus" class="rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-300">In progress</div>
+          </div>
+          <div class="space-y-3" id="dailyQuestList"></div>
+        </section>
+
+        <section class="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
+          <div class="mb-4 flex items-center justify-between">
+            <div><h2 class="text-xl font-extrabold">⚡ Quick Actions</h2><p class="mt-1 text-sm text-slate-400">Tap an action when you do it.</p></div>
+          </div>
+          <div id="actionGrid" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"></div>
+        </section>
+
+        <section class="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
+          <div class="mb-4 flex items-center justify-between"><div><h2 class="text-xl font-extrabold">🛒 Reward Shop</h2><p class="mt-1 text-sm text-slate-400">Turn behavior into immediate rewards.</p></div><div class="font-bold text-amber-300">💰 <span id="shopCoins">0</span></div></div>
+          <div id="rewardGrid" class="grid gap-3 sm:grid-cols-2"></div>
+        </section>
+      </main>
+
+      <aside class="space-y-6">
+        <section class="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
+          <h2 class="text-xl font-extrabold">🎲 Random Quest</h2>
+          <p class="mt-1 text-sm text-slate-400">When deciding feels harder than doing.</p>
+          <div id="randomQuestCard" class="mt-4 rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-4">
+            <div class="text-xs font-bold uppercase tracking-wider text-indigo-300">Ready</div>
+            <div class="mt-2 text-lg font-bold">Roll the dice.</div>
+            <div class="mt-1 text-sm text-slate-400">One tiny action is enough to restart momentum.</div>
+          </div>
+        </section>
+
+        <section class="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
+          <div class="flex items-center justify-between"><h2 class="text-xl font-extrabold">🏆 Achievements</h2><span id="achievementPct" class="text-xs font-bold text-slate-400">0%</span></div>
+          <div id="achievementList" class="mt-4 space-y-3"></div>
+        </section>
+
+        <section class="rounded-2xl border border-slate-800 bg-slate-900/80 p-5">
+          <h2 class="text-xl font-extrabold">📜 Activity Log</h2>
+          <div id="activityLog" class="mt-4 space-y-2"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 z-50 hidden -translate-x-1/2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm font-bold shadow-2xl"></div>
+  <script>
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'job-search-rpg-v1';
+  const DAY = 24 * 60 * 60 * 1000;
+
+  const levels = [
+    { level: 1, name: 'Recruit', min: 0, max: 100 },
+    { level: 2, name: 'Applicant', min: 100, max: 300 },
+    { level: 3, name: 'Candidate', min: 300, max: 750 },
+    { level: 4, name: 'Contender', min: 750, max: 1500 },
+    { level: 5, name: 'Interviewer', min: 1500, max: 3000 },
+    { level: 6, name: 'Finalist', min: 3000, max: 5000 },
+    { level: 7, name: 'Boss Fight', min: 5000, max: Infinity },
+  ];
+
+  const actions = [
+    { id: 'find', label: 'Find a promising job', icon: '🔎', xp: 5, coins: 0 },
+    { id: 'save', label: 'Save / bookmark a job', icon: '🔖', xp: 5, coins: 0 },
+    { id: 'apply', label: 'Submit an application', icon: '✍️', xp: 25, coins: 10 },
+    { id: 'resume', label: 'Customize resume', icon: '🧾', xp: 15, coins: 0 },
+    { id: 'network', label: 'Send a networking message', icon: '📨', xp: 20, coins: 10 },
+    { id: 'followup', label: 'Follow up with someone', icon: '↩️', xp: 15, coins: 0 },
+    { id: 'conversation', label: 'Have a networking conversation', icon: '🤝', xp: 40, coins: 15 },
+    { id: 'interview', label: 'Complete an interview', icon: '⭐', xp: 75, coins: 30 },
+    { id: 'round', label: 'Make it to the next round', icon: '🚀', xp: 100, coins: 30 },
+    { id: 'rejection', label: 'Receive a rejection', icon: '🛡️', xp: 25, coins: 10 },
+    { id: 'offer', label: 'Receive an offer', icon: '💰', xp: 500, coins: 100 },
+  ];
+
+  const dailyQuest = [
+    { id: 'find', label: 'Find 3 jobs', target: 3, rewardXp: 15 },
+    { id: 'apply', label: 'Apply to 1 job', target: 1, rewardXp: 25 },
+    { id: 'network', label: 'Message 1 person', target: 1, rewardXp: 20 },
+  ];
+
+  const randomQuests = [
+    'Find a job worth applying to.',
+    'Send one networking message.',
+    'Improve one resume bullet.',
+    'Research one company.',
+    'Apply to an easy job.',
+    'Follow up with someone.',
+    'Spend 10 minutes preparing an interview answer.',
+    'Find someone at a target company.',
+    'Update one LinkedIn section.',
+    'Take a 10-minute break and come back.',
+  ];
+
+  const rewards = [
+    { id: 'coffee', label: 'Fancy coffee', cost: 50, icon: '☕' },
+    { id: 'takeout', label: 'Takeout', cost: 100, icon: '🍜' },
+    { id: 'movie', label: 'Movie / game night', cost: 200, icon: '🎬' },
+    { id: 'funmoney', label: '$25 fun money', cost: 300, icon: '💵' },
+    { id: 'wishlist', label: 'Something you have wanted', cost: 500, icon: '🎁' },
+  ];
+
+  const achievements = [
+    { id: 'first', title: 'First Blood', desc: 'Submit your first application.', test: s => s.stats.apply >= 1 },
+    { id: 'xp100', title: 'Getting Started', desc: 'Earn 100 XP.', test: s => s.xp >= 100 },
+    { id: 'social1', title: 'Social Creature', desc: 'Send your first networking message.', test: s => s.stats.network >= 1 },
+    { id: 'apps10', title: 'Grinder', desc: 'Submit 10 applications.', test: s => s.stats.apply >= 10 },
+    { id: 'people10', title: 'People Person', desc: 'Send 10 networking messages.', test: s => s.stats.network >= 10 },
+    { id: 'rej5', title: 'Rejected!', desc: 'Receive 5 rejections.', test: s => s.stats.rejection >= 5 },
+    { id: 'apps50', title: 'The Machine', desc: 'Submit 50 applications.', test: s => s.stats.apply >= 50 },
+    { id: 'conv25', title: 'Networker', desc: 'Have 25 networking conversations.', test: s => s.stats.conversation >= 25 },
+    { id: 'int5', title: 'Interview Boss', desc: 'Complete 5 interviews.', test: s => s.stats.interview >= 5 },
+    { id: 'offer1', title: 'The Offer', desc: 'Receive an offer.', test: s => s.stats.offer >= 1 },
+    { id: 'offer2', title: 'Two-Timer', desc: 'Receive 2 offers.', test: s => s.stats.offer >= 2 },
+  ];
+
+  const $ = id => document.getElementById(id);
+
+  function defaultState() {
+    return {
+      xp: 0,
+      coins: 0,
+      streak: 0,
+      lastActiveDate: null,
+      stats: Object.fromEntries(actions.map(a => [a.id, 0])),
+      questCounts: { find: 0, apply: 0, network: 0 },
+      questCompleteAwarded: false,
+      unlocked: [],
+      log: [],
+      purchases: 0,
+      updatedAt: Date.now(),
+    };
+  }
+
+  let state = load();
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultState();
+      const parsed = JSON.parse(raw);
+      return { ...defaultState(), ...parsed, stats: { ...defaultState().stats, ...(parsed.stats || {}) }, questCounts: { ...defaultState().questCounts, ...(parsed.questCounts || {}) } };
+    } catch (error) {
+      console.error('Could not load save', error);
+      return defaultState();
+    }
+  }
+
+  function save() {
+    state.updatedAt = Date.now();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function todayKey() {
+    return new Date().toLocaleDateString('en-CA');
+  }
+
+  function dateDiff(a, b) {
+    const da = new Date(`${a}T00:00:00`);
+    const db = new Date(`${b}T00:00:00`);
+    return Math.round((db - da) / DAY);
+  }
+
+  function registerActivity() {
+    const today = todayKey();
+    if (state.lastActiveDate === today) return;
+    if (!state.lastActiveDate) state.streak = 1;
+    else {
+      const diff = dateDiff(state.lastActiveDate, today);
+      state.streak = diff === 1 ? state.streak + 1 : 1;
+    }
+    state.lastActiveDate = today;
+  }
+
+  function currentLevel() {
+    return [...levels].reverse().find(l => state.xp >= l.min) || levels[0];
+  }
+
+  function awardXp(amount) {
+    state.xp += amount;
+  }
+
+  function actionById(id) {
+    return actions.find(a => a.id === id);
+  }
+
+  function showToast(message, tone = 'default') {
+    const toast = $('toast');
+    toast.textContent = message;
+    toast.className = `pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-xl border px-4 py-3 text-sm font-bold shadow-2xl ${tone === 'good' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200' : tone === 'warn' ? 'border-amber-500/30 bg-amber-500/10 text-amber-200' : 'border-slate-700 bg-slate-900 text-slate-100'}`;
+    clearTimeout(showToast.timer);
+    showToast.timer = setTimeout(() => toast.classList.add('hidden'), 2200);
+  }
+
+  function log(message) {
+    state.log.unshift({ message, ts: Date.now() });
+    state.log = state.log.slice(0, 12);
+  }
+
+  function performAction(id) {
+    const action = actionById(id);
+    if (!action) return;
+    registerActivity();
+    const beforeLevel = currentLevel().level;
+    awardXp(action.xp);
+    state.coins += action.coins;
+    state.stats[id] = (state.stats[id] || 0) + 1;
+    if (state.questCounts[id] !== undefined) state.questCounts[id] += 1;
+    log(`${action.icon} ${action.label} <span class="text-indigo-300">+${action.xp} XP</span>${action.coins ? ` <span class="text-amber-300">+${action.coins} coins</span>` : ''}`);
+    checkAchievements();
+    checkDailyQuest();
+    save();
+    render();
+    const afterLevel = currentLevel().level;
+    if (afterLevel > beforeLevel) showToast(`🎉 Level up! You are now Level ${afterLevel}: ${currentLevel().name}`, 'good');
+    else showToast(`${action.icon} +${action.xp} XP${action.coins ? ` · +${action.coins} coins` : ''}`, 'good');
+  }
+
+  function checkDailyQuest() {
+    const done = dailyQuest.every(q => state.questCounts[q.id] >= q.target);
+    if (done && !state.questCompleteAwarded) {
+      const bonus = dailyQuest.reduce((sum, q) => sum + q.rewardXp, 0);
+      state.questCompleteAwarded = true;
+      awardXp(bonus);
+      log(`✅ Daily Quest complete <span class="text-emerald-300">+${bonus} XP bonus</span>`);
+      showToast(`Quest complete! +${bonus} XP bonus`, 'good');
+    }
+  }
+
+  function checkAchievements() {
+    for (const a of achievements) {
+      if (!state.unlocked.includes(a.id) && a.test(state)) {
+        state.unlocked.push(a.id);
+        state.coins += 20;
+        log(`🏆 Achievement unlocked: <span class="text-amber-300">${a.title}</span> <span class="text-amber-300">+20 coins</span>`);
+      }
+    }
+  }
+
+  function render() {
+    const level = currentLevel();
+    $('levelNumber').textContent = level.level;
+    $('levelName').textContent = level.name;
+    const next = level.max === Infinity ? level.min : level.max;
+    const pct = level.max === Infinity ? 100 : Math.max(0, Math.min(100, ((state.xp - level.min) / (level.max - level.min)) * 100));
+    $('xpBar').style.width = `${pct}%`;
+    $('xpText').textContent = level.max === Infinity ? `${state.xp} XP` : `${state.xp} / ${next} XP`;
+    $('coins').textContent = state.coins;
+    $('shopCoins').textContent = state.coins;
+    $('streak').textContent = state.streak;
+    $('streakText').textContent = state.lastActiveDate === todayKey() ? 'You showed up today.' : 'Start today to keep the streak alive.';
+    $('achievementCount').textContent = state.unlocked.length;
+    $('achievementPct').textContent = `${Math.round((state.unlocked.length / achievements.length) * 100)}%`;
+
+    $('dailyQuestList').innerHTML = dailyQuest.map(q => {
+      const count = Math.min(state.questCounts[q.id], q.target);
+      const done = count >= q.target;
+      const pct = Math.round((count / q.target) * 100);
+      return `<div class="rounded-xl border ${done ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-slate-800 bg-slate-950/40'} p-4">
+        <div class="flex items-center justify-between gap-3"><div><div class="font-bold">${done ? '✅' : '☐'} ${q.label}</div><div class="mt-1 text-xs text-slate-500">Reward: +${q.rewardXp} XP when complete</div></div><div class="text-sm font-bold text-slate-300">${count}/${q.target}</div></div>
+        <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-800"><div class="h-full rounded-full ${done ? 'bg-emerald-500' : 'bg-indigo-500'}" style="width:${pct}%"></div></div>
+      </div>`;
+    }).join('');
+
+    const questDone = dailyQuest.every(q => state.questCounts[q.id] >= q.target);
+    $('questStatus').textContent = questDone ? 'Complete 🎉' : 'In progress';
+    $('questStatus').className = `rounded-full px-3 py-1 text-xs font-bold ${questDone ? 'bg-emerald-500/10 text-emerald-300' : 'bg-indigo-500/10 text-indigo-300'}`;
+
+    $('actionGrid').innerHTML = actions.map(a => `<button data-action="${a.id}" class="group rounded-xl border border-slate-800 bg-slate-950/50 p-4 text-left transition hover:-translate-y-0.5 hover:border-indigo-500/40 hover:bg-indigo-500/5">
+      <div class="text-2xl">${a.icon}</div><div class="mt-2 font-bold">${a.label}</div><div class="mt-1 text-xs font-semibold text-indigo-300">+${a.xp} XP${a.coins ? ` · +${a.coins} coins` : ''}</div>
+    </button>`).join('');
+
+    $('rewardGrid').innerHTML = rewards.map(r => `<div class="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/50 p-4">
+      <div><div class="font-bold">${r.icon} ${r.label}</div><div class="mt-1 text-xs text-slate-500">${r.cost} coins</div></div>
+      <button data-reward="${r.id}" class="rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-300 transition hover:bg-amber-500/20 ${state.coins < r.cost ? 'cursor-not-allowed opacity-40' : ''}" ${state.coins < r.cost ? 'disabled' : ''}>Redeem</button>
+    </div>`).join('');
+
+    $('achievementList').innerHTML = achievements.map(a => {
+      const unlocked = state.unlocked.includes(a.id);
+      return `<div class="rounded-xl border ${unlocked ? 'border-amber-500/20 bg-amber-500/5' : 'border-slate-800 bg-slate-950/40'} p-3">
+        <div class="flex gap-3"><div class="text-xl">${unlocked ? '🏆' : '🔒'}</div><div><div class="font-bold ${unlocked ? 'text-amber-200' : 'text-slate-300'}">${a.title}</div><div class="mt-0.5 text-xs text-slate-500">${a.desc}</div></div></div>
+      </div>`;
+    }).join('');
+
+    $('activityLog').innerHTML = state.log.length ? state.log.map(item => `<div class="rounded-lg border border-slate-800 bg-slate-950/40 px-3 py-2"><div class="text-sm">${item.message}</div><div class="mt-1 text-[11px] text-slate-600">${new Date(item.ts).toLocaleString()}</div></div>`).join('') : '<div class="rounded-lg border border-dashed border-slate-800 p-4 text-sm text-slate-500">No activity yet. Your first quest is waiting.</div>';
+  }
+
+  function rollRandomQuest() {
+    const quest = randomQuests[Math.floor(Math.random() * randomQuests.length)];
+    $('randomQuestCard').innerHTML = `<div class="text-xs font-bold uppercase tracking-wider text-indigo-300">🎲 Quest rolled</div><div class="mt-2 text-lg font-bold">${quest}</div><div class="mt-1 text-sm text-slate-400">Do it for momentum. There is no perfect quest.</div>`;
+    showToast('🎲 New quest rolled. Go!', 'good');
+  }
+
+  function redeemReward(id) {
+    const reward = rewards.find(r => r.id === id);
+    if (!reward || state.coins < reward.cost) return;
+    state.coins -= reward.cost;
+    state.purchases += 1;
+    log(`🛒 Redeemed <span class="text-amber-300">${reward.label}</span> for ${reward.cost} coins`);
+    save();
+    render();
+    showToast(`🛒 Reward redeemed: ${reward.label}`, 'good');
+  }
+
+  function resetGame() {
+    if (!confirm('Reset your entire Job Search RPG save? This cannot be undone.')) return;
+    state = defaultState();
+    save();
+    render();
+    showToast('Save reset. New game!', 'warn');
+  }
+
+  $('randomQuestBtn').addEventListener('click', rollRandomQuest);
+  $('resetBtn').addEventListener('click', resetGame);
+  document.addEventListener('click', event => {
+    const actionBtn = event.target.closest('[data-action]');
+    if (actionBtn) performAction(actionBtn.dataset.action);
+    const rewardBtn = event.target.closest('[data-reward]');
+    if (rewardBtn) redeemReward(rewardBtn.dataset.reward);
+  });
+
+  render();
+})();
+
+</script>
+</body>
+</html>

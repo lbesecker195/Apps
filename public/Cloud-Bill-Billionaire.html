@@ -6,8 +6,9 @@
   <title>CLOUD BILL BILLIONAIRE // Cloud Expense Clicker</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
-    // BASE_URL configuration for subpath deployments (e.g. /Apps or /Compliance)
-    window.BASE_URL = window.BASE_URL || '';
+    // Automatically detects if you are hosted under /Apps/ or at root /
+    const pathSegments = window.location.pathname.split('/');
+    window.BASE_URL = window.location.pathname.startsWith('/Apps') ? '/Apps' : '';
   </script>
   <style>
     @keyframes pulse-red {

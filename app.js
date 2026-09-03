@@ -9,7 +9,7 @@ var usersRouter = require('./routes/users');
 var app = express();
 
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3002;
 
 app.use(logger('dev'));
 app.use(express.json());

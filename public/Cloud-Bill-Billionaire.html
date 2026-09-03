@@ -33,7 +33,14 @@
       <div class="w-3 h-3 rounded-full bg-emerald-500 animate-ping"></div>
       <div>
         <h1 class="font-extrabold text-sm tracking-wider text-emerald-400">CLOUD_BILL_BILLIONAIRE // v2.6</h1>
-        <p class="text-[10px] text-zinc-500">OPERATOR: <span id="hud-user-display" class="text-zinc-300 font-bold">ANONYMOUS</span></p>
+        <p class="text-[10px] text-zinc-500">
+          OPERATOR: 
+          <span id="username-display-wrapper" class="inline-block relative">
+            <span id="hud-user-display" onclick="enableUsernameEdit()" class="text-zinc-300 font-bold cursor-pointer hover:text-emerald-300 hover:underline transition" title="Click to edit operator handle">ANONYMOUS</span>
+            <input type="text" id="hud-user-input" maxlength="16" onblur="saveUsernameEdit()" onkeydown="handleUsernameKey(event)" class="hidden bg-zinc-950 border border-emerald-500/50 text-zinc-100 px-1.5 py-0.5 rounded text-xs outline-none font-mono w-28 absolute -top-1 -left-1 z-20">
+          </span>
+          <span class="text-[9px] text-zinc-600 ml-1">(click to edit)</span>
+        </p>
       </div>
     </div>
 
@@ -143,26 +150,6 @@
     </div>
   </main>
 
-  <!-- USERNAME ENTRY MODAL -->
-  <div id="username-modal" class="fixed inset-0 bg-zinc-950/95 backdrop-blur-md flex items-center justify-center p-4 z-50">
-    <div class="bg-zinc-900 border-2 border-emerald-500/50 rounded-xl max-w-sm w-full p-6 shadow-2xl space-y-4">
-      <div class="text-center">
-        <div class="text-4xl mb-2">💸</div>
-        <h2 class="text-xl font-bold text-zinc-100">CLOUD BILL BILLIONAIRE</h2>
-        <p class="text-xs text-zinc-400 mt-1">Initialize your system handle to start building multi-region cloud capacity and surviving monthly host invoices.</p>
-      </div>
-
-      <div class="space-y-2">
-        <label class="block text-[10px] uppercase font-bold text-zinc-400">System Handle / Operator Tag</label>
-        <input type="text" id="username-input" maxlength="16" placeholder="e.g. sys_architect" class="w-full bg-zinc-950 border border-zinc-700 rounded px-3 py-2 text-xs text-zinc-100 outline-none focus:border-emerald-500 font-mono">
-      </div>
-
-      <button onclick="confirmUsername()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold py-2 rounded text-xs transition">
-        Boot System Console
-      </button>
-    </div>
-  </div>
-
   <!-- GAME OVER / BANKRUPTCY MODAL -->
   <div id="bankruptcy-modal" class="hidden fixed inset-0 bg-rose-950/90 backdrop-blur-md flex items-center justify-center p-4 z-50">
     <div class="bg-zinc-900 border-2 border-rose-500 rounded-xl max-w-md w-full p-6 shadow-2xl text-center space-y-4">
@@ -208,9 +195,9 @@
 
     // 20 Tiers of Infrastructure Assets
     const assets = [
-      { id: 'v-cpu', name: 'Micro Compute Core', baseCost: 15, cost: 15, arr: 1.20, burn: 0.60, count: 0, icon: '🖥️' },
+      { id: 'v-cpu', name: 'Micro Compute Core', baseCost: 15, cost: 15, arr: 1.00, burn: 0.50, count: 0, icon: '🖥️' },
       { id: 'cdn-edge', name: 'Edge CDN Node', baseCost: 60, cost: 60, arr: 5.00, burn: 2.50, count: 0, icon: '🌐' },
-      { id: 'serverless-fn', name: 'Event-Driven Worker', baseCost: 250, cost: 250, arr: 22.00, burn: 11.00, count: 0, icon: '⚡' },
+      { id: 'serverless-fn', name: 'Event-Driven Worker', baseCost: 250, cost: 250, arr: 21.60, burn: 10.80, count: 0, icon: '⚡' },
       { id: 'mem-cache', name: 'In-Memory Cache Cluster', baseCost: 1000, cost: 1000, arr: 90.00, burn: 45.00, count: 0, icon: '⚡' },
       { id: 'relational-db', name: 'Managed Distributed SQL', baseCost: 4000, cost: 4000, arr: 380.00, burn: 190.00, count: 0, icon: '🗄️' },
       { id: 'traffic-balancer', name: 'Global Traffic Director', baseCost: 15000, cost: 15000, arr: 1500.00, burn: 750.00, count: 0, icon: '🔀' },
@@ -242,21 +229,46 @@
 
     window.onload = () => {
       const savedUser = localStorage.getItem('ib_username');
-      if (savedUser) {
-        username = savedUser;
-        document.getElementById('username-modal').classList.add('hidden');
-        document.getElementById('hud-user-display').innerText = username.toUpperCase();
-        startGame();
-      }
-    };
-
-    function confirmUsername() {
-      const input = document.getElementById('username-input').value.trim();
-      username = input || 'operator_' + Math.floor(Math.random() * 1000);
-      localStorage.setItem('ib_username', username);
-      document.getElementById('username-modal').classList.add('hidden');
+      username = savedUser ? savedUser : ('operator_' + Math.floor(Math.random() * 1000));
       document.getElementById('hud-user-display').innerText = username.toUpperCase();
       startGame();
+    };
+
+    function enableUsernameEdit() {
+      const displaySpan = document.getElementById('hud-user-display');
+      const inputField = document.getElementById('hud-user-input');
+      
+      displaySpan.classList.add('hidden');
+      inputField.value = username;
+      inputField.classList.remove('hidden');
+      inputField.focus();
+      inputField.select();
+    }
+
+    function saveUsernameEdit() {
+      const displaySpan = document.getElementById('hud-user-display');
+      const inputField = document.getElementById('hud-user-input');
+      
+      const newName = inputField.value.trim();
+      if (newName) {
+        username = newName;
+        localStorage.setItem('ib_username', username);
+      }
+      
+      displaySpan.innerText = username.toUpperCase();
+      inputField.classList.add('hidden');
+      displaySpan.classList.remove('hidden');
+    }
+
+    function handleUsernameKey(event) {
+      if (event.key === 'Enter') {
+        event.target.blur();
+      } else if (event.key === 'Escape') {
+        const displaySpan = document.getElementById('hud-user-display');
+        const inputField = document.getElementById('hud-user-input');
+        inputField.classList.add('hidden');
+        displaySpan.classList.remove('hidden');
+      }
     }
 
     function startGame() {

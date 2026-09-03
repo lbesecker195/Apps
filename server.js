@@ -16,9 +16,8 @@ app.use(BASE_URL, express.static(path.join(__dirname, 'public')));
 // Fallback static serving at root to ensure assets load properly
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Mount API Routes dynamically using BASE_URL
-app.use(`${BASE_URL}/api/leaderboard`, leaderboardRoutes);
-
+// Remove BASE_URL from the API mount if Nginx strips it, or keep it standard:
+app.use('/api/leaderboard', leaderboardRoutes);
 
 // Serve Cloud-Bill-Billionaire with dynamic BASE_URL injection
 app.get(`${BASE_URL}/Cloud-Bill-Billionaire.html`, (req, res) => {

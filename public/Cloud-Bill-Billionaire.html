@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CLOUD BILL BILLIONAIRE // Cloud Expense Clicker</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // BASE_URL configuration for subpath deployments (e.g. /Apps or /Compliance)
+    window.BASE_URL = window.BASE_URL || '';
+  </script>
   <style>
     @keyframes pulse-red {
       0%, 100% { box-shadow: inset 0 0 15px rgba(244, 63, 94, 0.2); }
@@ -27,6 +31,7 @@
 </head>
 <body class="bg-zinc-950 text-zinc-100 font-mono min-h-screen lg:h-screen flex flex-col justify-between select-none overflow-y-auto lg:overflow-hidden">
 
+  <!-- TOP HUD TELEMETRY -->
   <header class="bg-zinc-900 border-b border-zinc-800 px-4 lg:px-6 py-3 flex flex-col lg:flex-row items-center justify-between gap-3 shrink-0 shadow-2xl z-10">
     <div class="flex items-center justify-between w-full lg:w-auto gap-4">
       <div class="flex items-center gap-3">
@@ -45,6 +50,7 @@
       </div>
     </div>
 
+    <!-- Live Financial Meters -->
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full lg:w-auto text-xs">
       <div class="bg-zinc-950 border border-zinc-800 px-3 py-1.5 rounded text-center min-w-[100px]">
         <span class="text-[9px] text-zinc-500 uppercase block">Available Capital</span>
@@ -68,8 +74,10 @@
     </div>
   </header>
 
+  <!-- MAIN GAME AREA -->
   <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 max-w-[1600px] w-full mx-auto overflow-visible lg:overflow-hidden">
 
+    <!-- LEFT COLUMN: CLICKER ENGINE & METRICS -->
     <div class="col-span-1 lg:col-span-4 bg-zinc-900/80 border border-zinc-800 rounded-xl p-4 flex flex-col gap-4">
       <div>
         <div class="flex items-center justify-between border-b border-zinc-800 pb-2 mb-4">
@@ -77,6 +85,7 @@
           <span id="stat-multiplier" class="text-[10px] bg-emerald-950 border border-emerald-500/30 text-emerald-400 px-2 py-0.5 rounded font-bold">1.0x Valuation</span>
         </div>
 
+        <!-- Interactive Clicker Button -->
         <div id="click-zone" onclick="clickFeature(event)" class="relative bg-gradient-to-br from-emerald-900/40 via-zinc-900 to-zinc-950 border-2 border-emerald-500/40 hover:border-emerald-400 rounded-xl p-6 lg:p-8 text-center cursor-pointer active:scale-[0.98] transition-all group shadow-xl">
           <div class="text-4xl lg:text-5xl mb-2 group-hover:scale-110 transition-transform">⚡</div>
           <h2 class="text-base lg:text-lg font-black text-emerald-300">LAUNCH FEATURE</h2>
@@ -87,6 +96,7 @@
         </div>
       </div>
 
+      <!-- System Overhead Status -->
       <div class="bg-zinc-950 border border-zinc-800 rounded-lg p-3 space-y-2">
         <div class="flex justify-between items-center text-xs">
           <span class="text-zinc-400">System Capacity Overhead</span>
@@ -101,6 +111,7 @@
         </div>
       </div>
 
+      <!-- Venture Capital Prestige Section -->
       <div class="bg-gradient-to-r from-amber-950/40 to-zinc-950 border border-amber-500/30 rounded-lg p-3">
         <div class="flex items-center justify-between">
           <div>
@@ -114,6 +125,7 @@
       </div>
     </div>
 
+    <!-- MIDDLE COLUMN: CLOUD INFRASTRUCTURE & OPTIMIZATIONS -->
     <div class="col-span-1 lg:col-span-5 bg-zinc-900/80 border border-zinc-800 rounded-xl p-4 flex flex-col h-[450px] lg:h-auto overflow-hidden shadow-lg">
       <div class="flex items-center justify-between border-b border-zinc-800 pb-2 mb-3 shrink-0">
         <span class="text-xs font-bold text-zinc-400 uppercase tracking-wider">☁️ Infrastructure & Upgrades</span>
@@ -121,9 +133,11 @@
       </div>
 
       <div class="flex-1 min-h-0 overflow-y-auto pr-1 space-y-2 custom-scrollbar" id="shop-container">
-        </div>
+        <!-- Asset Cards dynamically injected -->
+      </div>
     </div>
 
+    <!-- RIGHT COLUMN: LEADERBOARD & POLLING -->
     <div class="col-span-1 lg:col-span-3 bg-zinc-900/80 border border-zinc-800 rounded-xl p-4 flex flex-col h-[300px] lg:h-auto justify-between overflow-hidden shadow-lg">
       <div class="flex flex-col min-h-0 flex-1">
         <div class="flex items-center justify-between border-b border-zinc-800 pb-2 mb-3 shrink-0">
@@ -142,6 +156,7 @@
     </div>
   </main>
 
+  <!-- GAME OVER / BANKRUPTCY MODAL -->
   <div id="bankruptcy-modal" class="hidden fixed inset-0 bg-rose-950/90 backdrop-blur-md flex items-center justify-center p-4 z-50">
     <div class="bg-zinc-900 border-2 border-rose-500 rounded-xl max-w-md w-full p-6 shadow-2xl text-center space-y-4">
       <div class="text-4xl">🚨</div>
@@ -169,6 +184,7 @@
 
   <script>
     const GAME_ID = 'cloud-bill-billionaire';
+    const BASE_URL = window.BASE_URL || '';
 
     // Core Game State
     let username = '';
@@ -179,8 +195,8 @@
     let invoiceTimer = 30;
 
     // Polling System State (Exponential Backoff)
-    let pollInterval = 10000;
-    let minPollInterval = 10000;
+    let pollInterval = 2000;
+    let minPollInterval = 2000;
     let maxPollInterval = 120000;
     let pollTimer = null;
 
@@ -436,7 +452,6 @@
 
       let html = '<div class="text-[11px] font-bold text-zinc-400 uppercase mb-1">Infrastructure Capacity</div>';
 
-      // Render assets: Show first 5 at start, and always maintain at least 2 teasers visible
       let assetDisplayedTeasers = 0;
       assets.forEach((a, index) => {
         const isPurchasableEver = maxCapital >= a.baseCost || a.count > 0;
@@ -474,7 +489,6 @@
         }
       });
 
-      // Cost Optimization Upgrades: Show first 5 at start, and always maintain at least 2 teasers visible
       html += '<div class="text-[11px] font-bold text-amber-400 uppercase mt-4 mb-1">Cost Optimization Tactics</div>';
       
       let upgradeDisplayedTeasers = 0;
@@ -562,7 +576,7 @@
     async function syncLeaderboard() {
       const container = document.getElementById('leaderboard-list');
       try {
-        await fetch('/api/leaderboard', {
+        await fetch(`${BASE_URL}/api/leaderboard`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -573,7 +587,7 @@
           })
         });
 
-        const res = await fetch(`/api/leaderboard/${GAME_ID}?limit=8&sort=desc`);
+        const res = await fetch(`${BASE_URL}/api/leaderboard/${GAME_ID}?limit=8&sort=desc`);
         if (!res.ok) throw new Error('Network error');
 
         const data = await res.json();
